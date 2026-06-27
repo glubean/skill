@@ -264,8 +264,9 @@ different sdk):
 
 ```bash
 # replace <sdk-version> with the @glubean/sdk version in your package.json
-npm i -D @glubean/runner@<sdk-version>        # e.g. @glubean/runner@0.8.0
-# or: pnpm add -D @glubean/runner@<sdk-version>
+npm i @glubean/runner@<sdk-version>        # e.g. @glubean/runner@0.8.0
+# or: pnpm add @glubean/runner@<sdk-version>
+# NOTE: use dependencies, NOT devDependencies — pnpm skips devDeps under --prod
 ```
 
 `glubean init` scaffolds this for you (runner pinned in lockstep with sdk). After

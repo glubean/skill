@@ -1,4 +1,4 @@
-# Init Project — From Skill Only to First Demo
+# Init Project — From Skill Only to First Test
 
 > **Note**: this doc was previously named `bootstrap.md`. Renamed to avoid collision with the `contract.bootstrap()` overlay pattern in [attachment-model.md](attachment-model.md). The two are unrelated: this doc is about initial project setup (`npx glubean init`); attachment-model bootstrap is about per-case overlays.
 
@@ -11,7 +11,7 @@ The goal is:
 1. initialize a project with the CLI
 2. optionally add a VS Code-based editor plus the Glubean extension for a better visual first-run experience
 3. configure MCP
-4. run the generated demo, then customize for the target API
+4. run the generated example test to verify setup, then write a real test against the target API
 
 ## CLI-first rule
 
@@ -33,10 +33,10 @@ npx glubean@latest init --contract-first # skip wizard, scaffold contract-first 
 
 The wizard offers three paths:
 1. **Try Glubean** — clone the cookbook with 35+ runnable examples
-2. **Test an existing API** — full project scaffold (tests, explore, CI config, types)
-3. **Build contract-first** — contracts/, schemas/, types/
+2. **Test an existing API** — minimal scaffold: `tests/`, `explore/`, `glubean.yaml`, env files, one example test
+3. **Build contract-first** — minimal scaffold: `contracts/`, `tests/`, `glubean.yaml`, env files, one example contract
 
-The CLI handles everything: `package.json`, dependencies, `.env`, `.env.secrets`, `.gitignore`, directories, demo tests, and runs `npm install` automatically.
+The CLI handles everything: `package.json`, dependencies, `.env`, `.env.secrets`, `.gitignore`, directories, and runs `npm install` automatically. Additional directories (`data/`, `types/`, `schemas/`, `config/`) are created by the skill on demand as the project grows.
 
 Do not run `npx glubean@latest init` on behalf of the user — it is an interactive wizard that requires their input.
 
@@ -85,11 +85,11 @@ For other MCP-compatible clients, or if `glubean config mcp` is unavailable, add
 
 See [../mcp.md](../mcp.md) for config locations per client, Codex TOML format, and the full tool reference.
 
-If MCP cannot be configured at all, CLI is the fallback for the scratch demo.
+If MCP cannot be configured at all, CLI is the fallback.
 
-## 4. Run the generated demo
+## 4. Run the example test
 
-`glubean init` creates demo tests in `explore/` and `tests/`. Run them immediately to verify the setup works.
+`glubean init` generates one example test pointing at a public API (no credentials needed). Run it immediately to verify the setup works end-to-end.
 
 Preferred:
 
@@ -98,20 +98,20 @@ Preferred:
 Fallback:
 
 ```bash
-npx glubean@latest run explore/ --verbose
+npm test
 ```
 
-Once the demo passes, explain what just worked.
+Once it passes, the scaffold is confirmed working. The example test exists only to verify setup — real tests go in `explore/` in the next step.
 
-## 5. Customize for the target API
+## 5. Write the first real test
 
-After the demo runs successfully:
+1. Set `BASE_URL` to the target API in `.env`
+2. Put any credentials in `.env.secrets`
+3. Write the first real test in `explore/` (fast local iteration)
 
-1. Set `BASE_URL` and other public vars in `.env`
-2. Put credentials in `.env.secrets`
-3. Write the first real test in `explore/`
+The skill creates `config/api.ts` (shared HTTP client), `types/`, `schemas/`, and `data/` on demand as the project grows — no need to create them upfront.
 
-Do not manually recreate files that `glubean init` already generated. Edit the generated files to match the target API instead.
+If the project needs GraphQL or gRPC support, create `glubean.setup.ts` at the project root to install the plugin manifest. See [plugins.md](plugins.md).
 
 ## 6. Transition into project mode
 

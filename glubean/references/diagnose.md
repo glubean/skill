@@ -8,7 +8,7 @@ Agents should run through this checklist before writing tests in a project they 
 A well-initialized project has this layout. Items marked **(required)** must exist; **(recommended)** should exist for best-practice projects.
 
 ```
-package.json          (required)  — @glubean/sdk + @glubean/runner in devDependencies
+package.json          (required)  — @glubean/sdk + @glubean/runner in dependencies
 .env                  (required)  — must contain BASE_URL
 .env.secrets          (required)  — gitignored, holds credentials
 .gitignore            (required)  — must ignore .env.secrets, .env.*.secrets, node_modules/, .glubean/, *.result.json, local/
@@ -30,8 +30,8 @@ config/               (optional)  — shared HTTP client configuration (configur
 | Check | How to verify | Fix |
 |---|---|---|
 | package.json exists | File exists at project root | See init rule below |
-| @glubean/sdk in devDependencies | Read package.json | See init rule below |
-| @glubean/runner in devDependencies | Read package.json | Must be a DIRECT dependency (not only transitive via the `glubean` CLI). If missing, VSCode's test runner falls back to a bundled copy → two `@glubean/sdk` instances → `configure()` throws "values can only be accessed during test execution". Fix: `npm i -D @glubean/runner` (same version as sdk). See [patterns/configure.md](patterns/configure.md) "Runner must be installed" |
+| @glubean/sdk in dependencies | Read package.json | See init rule below |
+| @glubean/runner in dependencies | Read package.json | Must be a DIRECT dep in `dependencies` (NOT devDependencies, NOT only transitive via the `glubean` CLI). pnpm skips devDependencies under `--prod`/`NODE_ENV=production`; the VSCode extension probes `node_modules/@glubean/runner` at startup — if missing, falls back to its bundled runner which resolves a SECOND `@glubean/sdk` instance → `configure()` throws "values can only be accessed during test execution". Fix: `npm i @glubean/runner@<sdk-version>`. See [patterns/configure.md](patterns/configure.md) "Runner must be installed" |
 | .env exists with BASE_URL | File exists, contains `BASE_URL=` | See init rule below, then set the real URL |
 | .env.secrets exists | File exists (can be empty) | See init rule below |
 | .gitignore has Glubean entries | Contains `.env.secrets`, `.glubean/`, `*.result.json` | See init rule below; for partially initialized repos, `--overwrite` may be appropriate |
