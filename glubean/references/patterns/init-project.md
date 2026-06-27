@@ -27,18 +27,35 @@ Prerequisites:
 Prompt the user to run:
 
 ```bash
-npx glubean@latest init                  # interactive wizard (try, test, or contract-first)
-npx glubean@latest init --contract-first # skip wizard, scaffold contract-first project
+npx glubean@latest init
 ```
 
-The wizard offers three paths:
-1. **Try Glubean** — clone the cookbook with 35+ runnable examples
-2. **Test an existing API** — minimal scaffold: `tests/`, `explore/`, `glubean.yaml`, env files, one example test
-3. **Build contract-first** — minimal scaffold: `contracts/`, `tests/`, `glubean.yaml`, env files, one example contract
+The wizard asks **one question**:
 
-The CLI handles everything: `package.json`, dependencies, `.env`, `.env.secrets`, `.gitignore`, directories, and runs `npm install` automatically. Additional directories (`data/`, `types/`, `schemas/`, `config/`) are created by the skill on demand as the project grows.
+```
+What's your API base URL for your default test environment? [https://dummyjson.com]
+```
+
+The user enters their API's base URL (or presses Enter to use the dummyjson.com demo API). That's it — no mode selection required.
+
+The CLI generates **8 files**:
+
+```
+package.json              # @glubean/sdk + @glubean/runner in dependencies
+glubean.yaml              # tests + contracts suites; local / ci / contract-smoke profiles
+.env                      # BASE_URL=<entered URL>
+.env.secrets              # credentials template (gitignored)
+.gitignore
+GLUBEAN.md                # project conventions for this skill
+tests/api.test.ts         # example test (replace with real paths)
+contracts/users.contract.ts  # example contract (replace with real endpoints)
+```
+
+The CLI handles everything including `npm install`. Additional directories (`explore/`, `data/`, `types/`, `schemas/`, `config/`) are created by the skill on demand as the project grows.
 
 Do not run `npx glubean@latest init` on behalf of the user — it is an interactive wizard that requires their input.
+
+For contract-first teams who want a deeper contract scaffold: `npx glubean@latest init --contract-first`.
 
 ## 2. Install the extension (recommended)
 
@@ -101,13 +118,13 @@ Fallback:
 npm test
 ```
 
-Once it passes, the scaffold is confirmed working. The example test exists only to verify setup — real tests go in `explore/` in the next step.
+Once it passes, the scaffold is confirmed working. The example tests exist only to verify setup — replace them with tests against the real target API.
 
 ## 5. Write the first real test
 
 1. Set `BASE_URL` to the target API in `.env`
 2. Put any credentials in `.env.secrets`
-3. Write the first real test in `explore/` (fast local iteration)
+3. Write the first real test — in `tests/` for permanent regressions, or `explore/` for fast local iteration (the skill creates `explore/` on demand)
 
 The skill creates `config/api.ts` (shared HTTP client), `types/`, `schemas/`, and `data/` on demand as the project grows — no need to create them upfront.
 

@@ -48,11 +48,11 @@ config/               (optional)  — shared HTTP client configuration (configur
 Do not create these files manually. Prompt the user to run:
 
 ```bash
-npx glubean@latest init                  # interactive wizard (try, test, or contract-first)
-npx glubean@latest init --contract-first # skip wizard, scaffold contract-first project
+npx glubean@latest init                  # asks for base URL, generates 8-file scaffold
+npx glubean@latest init --contract-first # deeper contract-first scaffold
 ```
 
-The CLI handles package.json, dependencies, .env, .env.secrets, .gitignore, directory structure, demo tests, and runs `npm install`.
+The CLI handles package.json, dependencies, .env, .env.secrets, .gitignore, example tests + contracts, and runs `npm install`.
 
 ## Environment and secrets
 
