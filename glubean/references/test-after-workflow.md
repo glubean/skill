@@ -4,8 +4,19 @@ Step-by-step guide for writing, running, and fixing tests against an existing AP
 
 ## 1. Read the project before writing code
 
+- Read `GLUBEAN.md` first — it is the primary context source. It may contain:
+  - `view ../src/routes/` or similar pointers to source code (resolve and read them)
+  - Business rules, auth mechanism, naming conventions
 - Read `config/`, `tests/`, and `explore/` to learn the project's conventions.
 - If `types/` or `schemas/` don't exist yet, create them when needed instead of inlining types or schemas in test files.
+
+**Fresh project check:** If `GLUBEAN.md` contains only placeholder comments (no filled content) and `context/` does not exist, ask the user for the minimum needed before writing any code:
+
+1. **Auth** — "How does this API authenticate? (Bearer token, API key, no auth, OAuth, session cookie)"
+2. **API location** — "Where is the API surface defined? (OpenAPI spec, route handler files, or should I discover by running a test?)"
+3. **Business rules** — "Are there any key rules or invariants the tests should verify?" (optional — can proceed without, but improves coverage)
+
+Do not ask all three at once if some are already clear from context (e.g. `BASE_URL` in `.env` confirms the API location is known). Ask only what is genuinely missing.
 
 ## 2. Pick patterns from the index
 
