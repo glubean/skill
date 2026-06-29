@@ -43,6 +43,33 @@ config/               (optional)  — shared HTTP client configuration (configur
 | No inline types in explore/ | Acceptable — explore/ allows inline types for speed | No action needed |
 | GLUBEAN.md exists | File exists at project root | See init rule below |
 
+### Runner resolution pitfall — wrong version, not just "not found" (VSCode)
+
+The `@glubean/runner` row above covers the **missing** runner case (falls back to
+the bundled runner → second sdk instance → `configure()` throws). There is a
+second, subtler shape: the editor resolves a runner that **is present but is the
+wrong version**, with the same end symptom.
+
+The VSCode extension resolves runner in three steps — (1) probe
+`<project>/node_modules/@glubean/runner`; (2) if absent but the `glubean` CLI is
+installed, resolve runner *through the CLI* via Node module resolution; (3)
+bundled fallback. Step 1 checks only the project's own top level; **step 2 walks
+up every ancestor `node_modules` plus global / `npm link` locations.** So when the
+project level has no runner, step 2 can bind a runner from a **monorepo root**, a
+**globally-installed / linked** copy, or one **pinned by a different CLI version**
+— any of which may differ from the project's `@glubean/sdk`. That runner pulls
+its *own* sdk → dual instance → `configure() values can only be accessed during
+test execution`, identical to the missing-runner symptom.
+
+| Check | How to verify | Fix |
+|---|---|---|
+| Editor resolved a matching runner | Open the **Glubean output channel**; read the `runner: ...` line. `resolved via glubean CLI from <path>` with a version ≠ your `@glubean/sdk`, or a `<path>` outside the project (monorepo root / global / linked), is the smell. `vendored ...` means it found none. | Install runner at the matching version **in the package you open** (not only the monorepo root): `npm i @glubean/runner@<sdk-version>`, then reload the window so step 1 wins. See [patterns/configure.md](patterns/configure.md) "When the editor resolves a *wrong-version* runner". |
+
+> Note (mechanism): the extension reads the resolved runner's version only for
+> that log line — it does **not** gate on sdk/runner version compatibility. A
+> mismatched-but-resolvable runner loads silently; the output-channel line is the
+> only signal.
+
 ### If project structure is missing
 
 Do not create these files manually. Prompt the user to run:

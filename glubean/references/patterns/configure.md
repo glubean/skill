@@ -273,6 +273,37 @@ npm i @glubean/runner@<sdk-version>        # e.g. @glubean/runner@0.8.0
 installing in an editor, reload the window so the extension re-resolves the
 runner.
 
+### When the editor resolves a *wrong-version* runner (not just "not found")
+
+The same `configure() values can only be accessed during test execution` error
+can appear even when a runner **is** found — if the editor resolved the *wrong
+version* of `@glubean/runner` from outside your project. The VSCode extension
+resolves runner in three steps: (1) probe `node_modules/@glubean/runner`
+directly; (2) if that's missing but the `glubean` CLI is installed, resolve
+runner *through* the CLI; (3) fall back to its bundled runner. Step 2 uses
+Node's normal module resolution, which **walks up every ancestor `node_modules`
+(and global/`npm link` locations)**, while step 1 only checks your project's own
+top level. So when your project level has no runner, step 2 can reach a runner
+copy that lives:
+
+- at a **monorepo root** `node_modules/@glubean/runner` (a different version
+  than the sub-package's sdk), or
+- in a **globally installed / `npm link`-ed** location, or
+- pinned by a **different CLI version** than your sdk.
+
+That runner then re-resolves *its own* `@glubean/sdk` relative to *its*
+location — a second sdk instance — and you get the dual-instance error again.
+The giveaway: the extension's **Glubean output channel** logs
+`runner: ... resolved via glubean CLI from <path>` with a version that does
+**not** match your `@glubean/sdk` (instead of the honest
+`runner: vendored ...`). Read that path/version line first.
+
+**Fix:** make runner resolvable at your project's own level *at the matching
+version* — `npm i @glubean/runner@<sdk-version>` in the package you open in the
+editor (not only at a monorepo root), then reload the window. In a monorepo,
+install runner in the workspace package whose tests you run, not just at the
+root, so step 1 wins before step 2's ancestor walk.
+
 > A *genuine* module-load-time read triggers the same message — e.g.
 > `const token = secrets.require("API_KEY")` at the top of a file, outside any
 > test. If that's the case, move the access inside a test/`setup` function.
