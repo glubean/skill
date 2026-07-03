@@ -172,3 +172,7 @@ Lightweight runtime extraction grouped by feature. Returns contracts, cases, des
 - `contract.http.with()` produces `Test[]` directly — no promotion step. Contracts ARE the regression tests. The projection report is about spec coverage, not "stable vs draft" lifecycle.
 - If the project has `contracts/`, `workflows/`, and `tests/`, the report focuses on contracts for endpoint coverage and workflows for lifecycle coverage. `tests/` content is supplementary runtime evidence.
 - Endpoint lists, case inventories, deferred coverage, and similar interface-layer views should be generated from `contracts/`, not maintained as separate prose docs.
+
+## Next: publish to Cloud
+
+A projection report answers "what does the API surface look like locally." If the project has a configured Cloud project and `projections.contracts` in `glubean.yaml`, the next step is usually publishing that same surface so a PM or teammate can see it in Dashboard Specs without the repo. See [cloud-sync.md](cloud-sync.md) for `glubean contracts --projection`, `glubean sync`, and verifying what Cloud actually shows against the CLI's own summary.
