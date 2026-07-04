@@ -169,7 +169,7 @@ promises, not what a run proved. See [patterns/cloud-sync.md](patterns/cloud-syn
 workflow (generate projections → sync → verify Dashboard Specs → validate the Specs agent).
 
 ```bash
-glubean sync --project prj_abc --env-file .env    # publishes using the project's existing Cloud connection
+glubean sync --project prj_abc --env-file .env    # publishes to Cloud, no host setup (0.9.4+)
 glubean sync --allow-empty                         # Allow clearing projections when nothing is found
 ```
 
@@ -182,11 +182,13 @@ glubean sync --allow-empty                         # Allow clearing projections 
 | `--env-file <name>` | Env file basename to load (prod-like active envs are refused implicitly) |
 | `--allow-empty` | Allow clearing the project's synced projections when no tests, contracts, or workflows are found |
 
-**Reuses your existing Cloud connection:** `sync` resolves its token/project the same way `run
---upload` does (sync itself is project-scoped — no `--target`). Nothing sync-specific to set up: if
-uploads already work for this project, `sync` connects the same way. A 404 on `/v1/projects/...`
-means the connection itself is misconfigured — see [Tokens](docs/cloud/tokens.mdx) — not something
-to route around here. See [patterns/cloud-sync.md](patterns/cloud-sync.md) for the full workflow.
+**No host to configure (0.9.4+):** `sync` resolves its token/project the same way `run --upload`
+does (sync itself is project-scoped — no `--target`), and auto-derives the correct ingest host from
+`GLUBEAN_API_URL`. Nothing sync-specific to set up; on 0.9.3, upgrade first. A 404 on
+`/v1/projects/...` on 0.9.4+ usually means a stale `GLUBEAN_PLATFORM_API_URL` override in
+`.env`/`.env.secrets` — check that before treating it as a connection problem (see
+[Tokens](docs/cloud/tokens.mdx)). See [patterns/cloud-sync.md](patterns/cloud-sync.md) for the full
+workflow.
 
 ---
 
@@ -292,8 +294,9 @@ glubean validate-metadata -d ./tests     # Specify project root
 | `GLUBEAN_API_URL` | Your Glubean host (default: `https://api.glubean.com`) | `run --upload`, `load --upload`, `sync` |
 
 `sync` resolves its token/project the same way `run --upload` does (`sync` is project-scoped, so it
-has no `GLUBEAN_TARGET_ID` equivalent). Nothing sync-specific to configure. See
-[glubean sync](#glubean-sync) above.
+has no `GLUBEAN_TARGET_ID` equivalent), and auto-derives the correct ingest host from
+`GLUBEAN_API_URL`. Nothing sync-specific to configure on glubean **0.9.4+** (on 0.9.3, upgrade
+first). See [glubean sync](#glubean-sync) above.
 
 ---
 

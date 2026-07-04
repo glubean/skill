@@ -20,7 +20,7 @@ This *pattern* — generate configured projections, sync, then verify Specs agai
 - For the full 4-step pattern below: `contracts/` with `contract.http.with()` specs, and `projections.contracts` declared in `glubean.yaml` (each entry has `suite` or `target`, `format`, `title`, `output` — see [projection.md](projection.md) and [init-project.md](init-project.md))
 - A Cloud project: `GLUBEAN_PROJECT_ID` (or `--project prj_…` / `proj_…`)
 - A `glb_` token with write access, via `GLUBEAN_TOKEN` / `.env.secrets` / `--token` / `--token-env`
-- Use the latest published `glubean` packages — `sync` and Specs are new and changing fast. Check with `npx glubean --version`.
+- **glubean 0.9.4+.** `glubean sync` publishes to Cloud out of the box on 0.9.4 and newer with no host configuration — it auto-derives the right ingest host from the same connection `run --upload` already uses. Check with `npx glubean --version`; if it reports 0.9.3, upgrade to the latest published packages before syncing (see Step 2).
 
 ## Step 1 — generate configured projections
 
@@ -56,11 +56,18 @@ Success output looks like:
 ✓ 1 test  ✓ 5 contract (1 removed)  ✓ 1 workflow  ✓ openapi (4 paths) → project prj_abc
 ```
 
-### Reuses your existing Cloud connection
+### Zero host configuration (0.9.4+)
 
-`sync` authenticates and resolves its destination exactly like `glubean run --upload` — the same `glb_` token and project ID resolution (unlike uploads, sync has no target concept — it's project-scoped, not per-target) (see [Tokens](../docs/cloud/tokens.mdx) and [Upload your first run](../docs/getting-started/upload-to-cloud.mdx)). There is nothing sync-specific to set up: if uploads already work for this project, `sync` connects the same way.
+`sync` reuses the same Cloud connection as `glubean run --upload` — the same `glb_` token and project ID (sync is project-scoped; unlike uploads it has no target/`GLUBEAN_TARGET_ID` concept) — and auto-derives the correct ingest host from the `GLUBEAN_API_URL` you already have set (see [Tokens](../docs/cloud/tokens.mdx) and [Upload your first run](../docs/getting-started/upload-to-cloud.mdx)). There is nothing sync-specific to configure on **glubean 0.9.4+**: if uploads already work for this project, `sync` connects the same way.
 
-If `sync` fails with a 404 on a `/v1/projects/...` URL, that's a Cloud connection problem, not something to work around inside this pattern. Don't guess at server flags or retry with variations — surface the exact error to the user and point them at [Tokens](../docs/cloud/tokens.mdx) / [Upload your first run](../docs/getting-started/upload-to-cloud.mdx) to fix the underlying connection, or file it as a product issue if that doesn't resolve it.
+If `npx glubean --version` reports 0.9.3, upgrade first — out-of-the-box host derivation ships in 0.9.4:
+
+```bash
+npm install glubean@latest @glubean/sdk@latest @glubean/runner@latest @glubean/browser@latest
+npx glubean --version    # 0.9.4 or newer
+```
+
+If `sync` still 404s on a `/v1/projects/...` URL after confirming 0.9.4+, check `.env`/`.env.secrets` for a leftover `GLUBEAN_PLATFORM_API_URL` — an old or incorrect value there overrides the 0.9.4+ auto-derivation and is a common stale-config trap, not a sync bug. If there's no such override and the 404 persists, that's a genuine Cloud connection problem — surface it and point the user at [Tokens](../docs/cloud/tokens.mdx) / [Upload your first run](../docs/getting-started/upload-to-cloud.mdx) rather than guessing at a workaround.
 
 ## Step 3 — open Dashboard Specs and verify
 
@@ -84,7 +91,7 @@ If the Dashboard has an AI assistant available on the Specs page, exercise it as
 
 Sync, Specs, and the Specs agent are new and still stabilizing. Treat any of these as worth surfacing (to the user directly, or filed against the product if you have a tracker for it) rather than working around silently:
 
-- `sync` fails with a 404 on `/v1/projects/...` even though `GLUBEAN_TOKEN`/`GLUBEAN_PROJECT_ID` look right — that's the Cloud connection, not this pattern (see Step 2)
+- `sync` fails with a 404 on `/v1/projects/...` on glubean 0.9.4+ despite correct `GLUBEAN_TOKEN`/`GLUBEAN_PROJECT_ID` — check for a stale `GLUBEAN_PLATFORM_API_URL` override first, then treat it as a Cloud connection problem, not this pattern (see Step 2)
 - `sync` succeeds but Specs shows stale or partial data after a reload
 - The endpoint/path count or coverage differs between the CLI's sync summary and what Specs displays
 - The Specs agent can describe a gap but cannot complete the implied action (e.g. spec → Playground test handoff)

@@ -62,7 +62,7 @@ glubean spec split openapi.yaml          # Split spec into per-endpoint files
 
 ```bash
 glubean contracts --projection all       # Write every configured projections.contracts entry
-glubean sync --project prj_abc --env-file .env   # publishes using the project's existing Cloud connection
+glubean sync --project prj_abc --env-file .env   # publishes to Cloud, no host setup (0.9.4+)
 ```
 
 `glubean contracts --projection <name|all>` writes the projections declared under
@@ -75,10 +75,11 @@ not upload run results — that's `--upload` on `run`/`ci run`.
 `glubean sync` accepts the same `--project`/`--token`/`--token-env`/`--env-file` credential flags
 as uploads, plus `--allow-empty` (allow clearing the synced projections when no tests, contracts,
 or workflows are found). It resolves its token/project the same way `run --upload` does (`sync` is
-project-scoped, unlike uploads it has no target concept), so there is nothing sync-specific to
-configure. If uploads already work for this project, sync connects the same way; a 404 on
-`/v1/projects/...` means the connection itself needs fixing (see [Tokens](/cloud/tokens)), not a
-sync-specific workaround.
+project-scoped, unlike uploads it has no target concept), and auto-derives the correct ingest host
+from `GLUBEAN_API_URL` — so on glubean **0.9.4+** there is nothing sync-specific to configure (on
+0.9.3, upgrade first). A 404 on `/v1/projects/...` on 0.9.4+ is usually a stale
+`GLUBEAN_PLATFORM_API_URL` override left in `.env`/`.env.secrets`; if not, it's a genuine connection
+problem to fix (see [Tokens](/cloud/tokens)), not a sync-specific workaround.
 
 After a successful sync, open Dashboard Specs and check the endpoint/path count and coverage
 against what the CLI reported — sync and Specs are still stabilizing, so verify rather than assume
