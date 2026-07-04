@@ -288,8 +288,8 @@ glubean validate-metadata -d ./tests     # Specify project root
 
 | Variable | Purpose | Used by |
 |----------|---------|---------|
-| `GLUBEAN_TOKEN` | Auth token (`glb_` prefix) | `run --upload`, `load --upload`, `ci run --upload` |
-| `GLUBEAN_PROJECT_ID` | Project short ID (e.g. `prj_…`) | `run --upload`, `load --upload`, `ci run --upload` |
+| `GLUBEAN_TOKEN` | Auth token (`glb_` prefix) | `run --upload`, `load --upload`, `ci run --upload`, `sync` |
+| `GLUBEAN_PROJECT_ID` | Project short ID (e.g. `prj_…`) | `run --upload`, `load --upload`, `ci run --upload`, `sync` |
 | `GLUBEAN_TARGET_ID` | Target short ID (e.g. `tgt_…`) | `run --upload`, `load --upload` |
 | `GLUBEAN_API_URL` | Your Glubean host (default: `https://api.glubean.com`) | `run --upload`, `load --upload`, `sync` |
 
