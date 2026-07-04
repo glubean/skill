@@ -67,6 +67,12 @@ Then route by intent plus environment:
   - "Diagnose this Cloud run: clr_..."
   - "Fetch failures for this uploaded CI run"
   - → Read [references/patterns/cloud-diagnosis.md](references/patterns/cloud-diagnosis.md) before pulling Cloud run data
+- Cloud sync (specs, not run results)
+  - "Sync my contracts to Cloud"
+  - "Publish specs to the dashboard"
+  - "Why doesn't Dashboard Specs show my latest contracts?"
+  - "Set up Cloud Specs for this project"
+  - → Read [references/patterns/cloud-sync.md](references/patterns/cloud-sync.md) before running `glubean sync` or explaining the workflow — covers `glubean.yaml` projections, `glubean sync`, verifying Dashboard Specs, and validating Specs agent actions
 - Project — contract-first mode (advanced, structured spec)
   - "I need a users API with CRUD"
   - "Design the billing endpoint before I implement it"

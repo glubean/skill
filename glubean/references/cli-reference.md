@@ -14,6 +14,8 @@
 | `glubean init` | Initialize a new test project (interactive wizard) |
 | `glubean redact` | Preview redaction on a result JSON file |
 | `glubean config mcp` | Install MCP server via `npx add-mcp` (auto-detects installed AI tools) |
+| `glubean contracts` | Project contract specs as a local report (markdown/JSON/OpenAPI), or write configured `glubean.yaml` projections |
+| `glubean sync` | Publish the project's test/contract/workflow definitions to Glubean Cloud (Dashboard Specs) |
 | `glubean spec split` | Dereference $refs and split OpenAPI spec into per-endpoint files |
 | `glubean patch` | Merge an OpenAPI spec with its `.patch.yaml` overlay |
 | `glubean validate-metadata` | Validate metadata.json against local test files |
@@ -153,8 +155,7 @@ glubean login --token glb_xxx            # Persist a token directly (current pat
 glubean login --project prj_abc          # Bind a default project
 glubean login                            # Device-authorization flow (browser) — pending server support
 glubean login --no-browser               # Print the URL instead of opening it
-glubean login --api-url <url>            # Override the API endpoint
-glubean login --auth-url <url>           # Override the auth endpoint
+glubean login --auth-url <url>           # Override the auth endpoint (or GLUBEAN_AUTH_URL)
 ```
 
 ---
@@ -192,6 +193,51 @@ glubean config mcp                            # Install via npx add-mcp (auto-de
 glubean config mcp --remove                   # Remove MCP configuration
 glubean config mcp --remove --target cursor   # Remove for a specific tool
 ```
+
+---
+
+## glubean contracts
+
+Project contract specs (from `contract.http.with()` / `workflow()`) as a local report, or
+write the named projections declared in `glubean.yaml`. See [patterns/projection.md](patterns/projection.md).
+
+```bash
+glubean contracts                        # Human-readable markdown (md-outline) report
+glubean contracts --format json          # Machine-readable report
+glubean contracts --format openapi --title "My API"  # Generate an OpenAPI doc
+glubean contracts --projection openapi   # Render one named entry from glubean.yaml `projections.contracts`
+glubean contracts --projection all       # Render every declared entry, each to its configured `output` path
+glubean contracts --config ./other/glubean.yaml --projection all  # Alternate config path
+```
+
+`--projection` ignores `--dir`/`--format`/`--title` — those only apply to the ad-hoc report.
+This is a **local** operation — it writes files or prints to stdout, it does not talk to
+Cloud. For the Cloud-visible equivalent, see `glubean sync` below.
+
+---
+
+## glubean sync
+
+Publish the project's test/contract/workflow definitions (declared metadata + dry-run shape)
+to Glubean Cloud, so the team can review them in the Dashboard's **Specs** page. This is
+**not** the same as `glubean run --upload` — sync uploads the project's declared SHAPE
+(no tests are executed), scoped to the whole project; `run --upload` uploads RUN EVIDENCE,
+scoped to a target. See [patterns/cloud-sync.md](patterns/cloud-sync.md) for the full
+workflow (generate projections → sync → verify in Dashboard Specs → validate the Specs agent).
+
+```bash
+glubean sync                             # Uses GLUBEAN_TOKEN / GLUBEAN_PROJECT_ID / GLUBEAN_API_URL from env or .env.secrets
+glubean sync --project prj_abc           # Explicit project (or GLUBEAN_PROJECT_ID)
+glubean sync --token glb_xxx             # Explicit token (or GLUBEAN_TOKEN)
+glubean sync --env-file .env.staging     # Load a specific env file
+glubean sync --allow-empty               # Allow clearing Cloud's projections when the repo has 0 tests/contracts/workflows
+```
+
+Always scans the WHOLE project (`--dir` only locates the project root — a subdirectory scan
+would make Cloud delete everything outside it, since each sync is a full-snapshot replace).
+Set `GLUBEAN_API_URL` to the user's Dashboard host (e.g. `https://api.glubean.com`); the CLI
+derives the ingest endpoint automatically. Do not use `--api-url` — it's an internal,
+undocumented override for self-hosted setups, hidden from `--help`.
 
 ---
 
@@ -234,10 +280,12 @@ glubean validate-metadata -d ./tests     # Specify project root
 
 | Variable | Purpose | Used by |
 |----------|---------|---------|
-| `GLUBEAN_TOKEN` | Auth token (`glb_` prefix) | `run --upload`, `load --upload`, `ci run --upload` |
-| `GLUBEAN_PROJECT_ID` | Project short ID (e.g. `prj_…`) | `run --upload`, `load --upload`, `ci run --upload` |
+| `GLUBEAN_TOKEN` | Auth token (`glb_` prefix) | `run --upload`, `load --upload`, `ci run --upload`, `sync` |
+| `GLUBEAN_PROJECT_ID` | Project short ID (e.g. `prj_…`) | `run --upload`, `load --upload`, `ci run --upload`, `sync` |
 | `GLUBEAN_TARGET_ID` | Target short ID (e.g. `tgt_…`) | `run --upload`, `load --upload` |
-| `GLUBEAN_API_URL` | API server URL (default: `https://api.glubean.com`) | cloud uploads |
+| `GLUBEAN_API_URL` | The user's Dashboard host (e.g. `https://api.glubean.com`, `https://api.staging.glubean.com`) — the CLI auto-derives the correct ingest endpoint from it | `run --upload`, `load --upload`, `ci run --upload`, `sync`, `login` |
+
+There is also an internal `GLUBEAN_PLATFORM_API_URL` override (and a hidden `--api-url` flag on every cloud-facing command) for self-hosted/non-standard deployments. Do not tell users to set these as the normal path — `GLUBEAN_API_URL` is the one variable users need.
 
 ---
 
