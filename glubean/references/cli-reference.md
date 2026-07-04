@@ -169,7 +169,7 @@ promises, not what a run proved. See [patterns/cloud-sync.md](patterns/cloud-syn
 workflow (generate projections → sync → verify Dashboard Specs → validate the Specs agent).
 
 ```bash
-glubean sync --project prj_abc --env-file .env    # publishes to Cloud, no host setup (0.9.4+)
+glubean sync --project prj_abc --env-file .env    # publishes using the project's existing Cloud connection
 glubean sync --allow-empty                         # Allow clearing projections when no tests are found
 ```
 
@@ -182,11 +182,11 @@ glubean sync --allow-empty                         # Allow clearing projections 
 | `--env-file <name>` | Env file basename to load (prod-like active envs are refused implicitly) |
 | `--allow-empty` | Allow clearing the project's projections when no tests are found |
 
-**No host to configure:** `sync` reuses the same Cloud connection as `run --upload` — your `glb_`
-token, project ID, and any `GLUBEAN_API_URL` you already set. On glubean **0.9.4+** it publishes to
-Cloud out of the box, with nothing sync-specific to set up; on 0.9.3, upgrade
-(`npm install glubean@latest …`) before syncing. See [patterns/cloud-sync.md](patterns/cloud-sync.md)
-for the full workflow.
+**Reuses your existing Cloud connection:** `sync` resolves its destination exactly like `run
+--upload` — the same token/project/target resolution. Nothing sync-specific to set up: if uploads
+already work for this project, `sync` connects the same way. A 404 on `/v1/projects/...` means the
+connection itself is misconfigured — see [Tokens](docs/cloud/tokens.mdx) — not something to route
+around here. See [patterns/cloud-sync.md](patterns/cloud-sync.md) for the full workflow.
 
 ---
 
@@ -291,9 +291,8 @@ glubean validate-metadata -d ./tests     # Specify project root
 | `GLUBEAN_TARGET_ID` | Target short ID (e.g. `tgt_…`) | `run --upload`, `load --upload` |
 | `GLUBEAN_API_URL` | Your Glubean host (default: `https://api.glubean.com`) | `run --upload`, `load --upload`, `sync` |
 
-`sync` uses the same Cloud connection as `run --upload` — the `glb_` token, project ID, and any
-`GLUBEAN_API_URL` you set. Nothing sync-specific to configure; on glubean **0.9.4+** it publishes to
-Cloud out of the box (on 0.9.3, upgrade first). See [glubean sync](#glubean-sync) above.
+`sync` uses the same Cloud connection as `run --upload` — same token/project/target resolution.
+Nothing sync-specific to configure. See [glubean sync](#glubean-sync) above.
 
 ---
 
