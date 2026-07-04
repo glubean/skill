@@ -66,17 +66,19 @@ glubean sync --project prj_abc --env-file .env   # publishes using the project's
 ```
 
 `glubean contracts --projection <name|all>` writes the projections declared under
-`projections.contracts` in `glubean.yaml` to their configured `output` paths. `glubean sync`
-then publishes that same test-definition surface (tests, contracts, workflows, an OpenAPI
-projection) to Cloud so it shows up in **Dashboard Specs** for reviewers who don't have the repo.
-Sync does not run tests and does not upload run results — that's `--upload` on `run`/`ci run`.
+`projections.contracts` in `glubean.yaml` to their configured `output` paths — that's a local
+report. `glubean sync` is independent of that config: it publishes the *whole project's*
+test-definition surface (tests, contracts, workflows, an OpenAPI projection) to Cloud so it shows
+up in **Dashboard Specs** for reviewers who don't have the repo. Sync does not run tests and does
+not upload run results — that's `--upload` on `run`/`ci run`.
 
 `glubean sync` accepts the same `--project`/`--token`/`--token-env`/`--env-file` credential flags
-as uploads, plus `--allow-empty` (allow clearing a project's projections when no tests are found).
-It reuses the same Cloud connection as `run --upload` — the same token/project/target resolution —
-so there is nothing sync-specific to configure. If uploads already work for this project, sync
-connects the same way; a 404 on `/v1/projects/...` means the connection itself needs fixing (see
-[Tokens](/cloud/tokens)), not a sync-specific workaround.
+as uploads, plus `--allow-empty` (allow clearing the synced projections when no tests, contracts,
+or workflows are found). It resolves its token/project the same way `run --upload` does (`sync` is
+project-scoped, unlike uploads it has no target concept), so there is nothing sync-specific to
+configure. If uploads already work for this project, sync connects the same way; a 404 on
+`/v1/projects/...` means the connection itself needs fixing (see [Tokens](/cloud/tokens)), not a
+sync-specific workaround.
 
 After a successful sync, open Dashboard Specs and check the endpoint/path count and coverage
 against what the CLI reported — sync and Specs are still stabilizing, so verify rather than assume
