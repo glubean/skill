@@ -10,6 +10,8 @@
 | `glubean load` | Run load tests locally (a .load.ts plan) + optional upload |
 | `glubean ci run` | Run the `ci` profile (= `glubean run --profile ci`) |
 | `glubean scan` | Generate metadata.json from test files |
+| `glubean contracts` | Project contract specs as md-outline/json/openapi; `--projection` writes configured `glubean.yaml` projections |
+| `glubean sync` | Publish the repo's test-definition projection (tests, contracts, workflows, OpenAPI) to Cloud Dashboard Specs |
 | `glubean login` | Authenticate via device authorization (RFC 8628) — issues a `glb_` token |
 | `glubean init` | Initialize a new test project (interactive wizard) |
 | `glubean redact` | Preview redaction on a result JSON file |
@@ -137,6 +139,59 @@ glubean scan --out metadata.json         # Custom output path
 
 ---
 
+## glubean contracts
+
+Project contract specs (`contract.http.with()` cases, `workflow()` lifecycle specs) as
+human-readable or machine-readable output. See [patterns/projection.md](patterns/projection.md)
+for the full coverage-report workflow.
+
+```bash
+glubean contracts                        # md-outline (human-readable) from --dir (default ".")
+glubean contracts --format json          # Machine-readable
+glubean contracts --format openapi --title "My API"  # Ad-hoc OpenAPI spec
+glubean contracts --projection all       # Write every projections.contracts entry from glubean.yaml
+glubean contracts --projection <name>    # Write one named projections.contracts entry
+```
+
+`--projection` reads the `projections.contracts` block in `glubean.yaml` (each entry has
+`suite`/`target`, `format`, `title`, `output`) and writes every declared entry to its configured
+path — it ignores `--dir`/`--format`/`--title`, which only apply to the ad-hoc form above. Use
+`--config <path>` to point at a non-default `glubean.yaml`.
+
+---
+
+## glubean sync
+
+Publish the repo's test-definition projection — tests, contracts, workflows, and an OpenAPI
+projection — to Cloud for team review in **Dashboard Specs**. This does not run tests and does not
+upload run results (`--upload` on `run`/`ci run` does that); sync is about what the API surface
+promises, not what a run proved. See [patterns/cloud-sync.md](patterns/cloud-sync.md) for the full
+workflow (generate projections → sync → verify Dashboard Specs → validate the Specs agent).
+
+```bash
+glubean sync --project prj_abc --env-file .env    # publishes to Cloud, no host setup (0.9.4+)
+glubean sync --allow-empty                         # Allow clearing projections when nothing is found
+```
+
+| Flag | Purpose |
+|---|---|
+| `-d, --dir <path>` | Locate the project from this directory (the whole project is always synced) |
+| `--project <id>` | Cloud project ID (or `GLUBEAN_PROJECT_ID`) |
+| `--token <token>` | Auth token (or `GLUBEAN_TOKEN`) |
+| `--token-env <name>` | Read the token from this env var instead of `GLUBEAN_TOKEN` |
+| `--env-file <name>` | Env file basename to load (prod-like active envs are refused implicitly) |
+| `--allow-empty` | Allow clearing the project's synced projections when no tests, contracts, or workflows are found |
+
+**No host to configure (0.9.4+):** `sync` resolves its token/project the same way `run --upload`
+does (sync itself is project-scoped — no `--target`), and auto-derives the correct ingest host from
+`GLUBEAN_API_URL`. Nothing sync-specific to set up; on 0.9.3, upgrade first. A 404 on
+`/v1/projects/...` on 0.9.4+ usually means a stale `GLUBEAN_PLATFORM_API_URL` override in
+`.env`/`.env.secrets` — check that before treating it as a connection problem (see
+[Tokens](docs/cloud/tokens.mdx)). See [patterns/cloud-sync.md](patterns/cloud-sync.md) for the full
+workflow.
+
+---
+
 ## glubean login
 
 Authenticate to Glubean Cloud. The intended flow is **device authorization**
@@ -153,7 +208,6 @@ glubean login --token glb_xxx            # Persist a token directly (current pat
 glubean login --project prj_abc          # Bind a default project
 glubean login                            # Device-authorization flow (browser) — pending server support
 glubean login --no-browser               # Print the URL instead of opening it
-glubean login --api-url <url>            # Override the API endpoint
 glubean login --auth-url <url>           # Override the auth endpoint
 ```
 
@@ -234,10 +288,15 @@ glubean validate-metadata -d ./tests     # Specify project root
 
 | Variable | Purpose | Used by |
 |----------|---------|---------|
-| `GLUBEAN_TOKEN` | Auth token (`glb_` prefix) | `run --upload`, `load --upload`, `ci run --upload` |
-| `GLUBEAN_PROJECT_ID` | Project short ID (e.g. `prj_…`) | `run --upload`, `load --upload`, `ci run --upload` |
+| `GLUBEAN_TOKEN` | Auth token (`glb_` prefix) | `run --upload`, `load --upload`, `ci run --upload`, `sync` |
+| `GLUBEAN_PROJECT_ID` | Project short ID (e.g. `prj_…`) | `run --upload`, `load --upload`, `ci run --upload`, `sync` |
 | `GLUBEAN_TARGET_ID` | Target short ID (e.g. `tgt_…`) | `run --upload`, `load --upload` |
-| `GLUBEAN_API_URL` | API server URL (default: `https://api.glubean.com`) | cloud uploads |
+| `GLUBEAN_API_URL` | Your Glubean host (default: `https://api.glubean.com`) | `run --upload`, `load --upload`, `sync` |
+
+`sync` resolves its token/project the same way `run --upload` does (`sync` is project-scoped, so it
+has no `GLUBEAN_TARGET_ID` equivalent), and auto-derives the correct ingest host from
+`GLUBEAN_API_URL`. Nothing sync-specific to configure on glubean **0.9.4+** (on 0.9.3, upgrade
+first). See [glubean sync](#glubean-sync) above.
 
 ---
 

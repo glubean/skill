@@ -68,6 +68,7 @@ The skill routes automatically — you don't pick a mode.
 | No Glubean project yet | **Onboarding** — extension install, MCP config, `glubean init` |
 | In a Glubean project | **Project** — write, run, fix, improve tests |
 | Uploaded run failed | **Cloud diagnosis** — fetch focused failures, group causes, propose next actions |
+| Publish contracts for review | **Cloud sync** — generate configured projections, `glubean sync`, verify Dashboard Specs and the Specs agent |
 | Migrate from existing tools | Asks "new project or current?" then phases: scan → confirm auth → slice → batch |
 
 ## What's included
@@ -81,6 +82,7 @@ Pattern library, full SDK/CLI reference, product docs, and mode-specific workflo
 - **Builder + workflow** — imperative `test()` steps for runtime evidence; projectable `workflow()` for lifecycle specs
 - **Webhook** — tunnel proxy (smee.io), delivery verification, signature checking
 - **Cloud diagnosis** — run-ID failure triage through focused Cloud evidence
+- **Cloud sync** — publish contract/workflow projections to Dashboard Specs with `glubean sync`, verified against what Cloud actually shows
 - **CI** — GitHub Actions, GitLab, Bitbucket, with environment and secret mapping
 - **And more** — configure, smoke, CRUD, assertions, schemas, metrics, polling, session, GraphQL, browser, plugins
 
