@@ -153,7 +153,6 @@ glubean login --token glb_xxx            # Persist a token directly (current pat
 glubean login --project prj_abc          # Bind a default project
 glubean login                            # Device-authorization flow (browser) — pending server support
 glubean login --no-browser               # Print the URL instead of opening it
-glubean login --api-url <url>            # Override the API endpoint
 glubean login --auth-url <url>           # Override the auth endpoint
 ```
 

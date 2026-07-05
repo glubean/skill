@@ -92,13 +92,15 @@ After upload, the CLI prints a Cloud URL. Open it to inspect:
 The CLI uses the first matching credential source for `GLUBEAN_TOKEN`,
 `GLUBEAN_PROJECT_ID`, `GLUBEAN_TARGET_ID`, and `GLUBEAN_API_URL`:
 
-1. `--token` / `--project` / `--target` / `--api-url` CLI flags
+1. `--token` / `--project` / `--target` CLI flags
 2. `GLUBEAN_TOKEN` / `GLUBEAN_PROJECT_ID` / `GLUBEAN_TARGET_ID` / `GLUBEAN_API_URL` env vars
 3. `.env` and `.env.secrets` files in the project root
 4. `glubean.yaml` (`upload.projectId` / `upload.targetId`) for the active profile
 5. `~/.glubean/credentials.json` (written by `glubean login`); the project's default target
 
 The chain is per-field — for example, the token can come from an env var while the project ID comes from `.env`. This is what makes the recommended CI pattern (1 secret) work. Keep token *values* in `.env.secrets` (gitignored) — a literal `GLUBEAN_TOKEN` in the committed `.env` **is** read, so never commit one there.
+
+`GLUBEAN_API_URL` normally needs no configuration — the CLI talks to Glubean Cloud by default. Set it only when pointing at a different Glubean-hosted environment (e.g. staging), using that environment's `https://api.<env>.glubean.com` host — the CLI automatically derives the matching ingest host from it. See [Tokens](/cloud/tokens#where-to-store-it) for details.
 
 A `glb_` token doesn't encode the project or target; the upload posts to `/v1/projects/{projectId}/targets/{targetId}/runs` and Cloud checks the token's org owns that project (and the project owns that target) plus the `runs:write` scope. A profile's `upload.projectId` / `upload.targetId` in `glubean.yaml` is honored when you run that profile, and `upload.tokenEnv` (the name of the env var holding *its* token) lets different profiles upload to different destinations. See [Tokens](/cloud/tokens#where-to-store-it) for the exact order and the full config reference at [Configuration](/cli/config).
 
