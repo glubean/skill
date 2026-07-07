@@ -2,9 +2,9 @@
 
 ## Why this pattern
 
-**Problem:** you need to test a web UI (login form, dashboard rendering, data extraction) but raw Playwright has no integration with Glubean's assertion reporting, traces, or Cloud dashboard.
-**Alternative:** use Playwright directly — but you lose automatic screenshots on failure, HTTP trace capture, structured assertion reporting, and Cloud result upload. You also need a separate test runner and reporter.
-**This pattern:** `@glubean/browser` wraps Playwright with auto-tracing, screenshot capture, and Glubean assertion integration. Tests use the same `test()` / `expect()` / `configure()` API as HTTP tests, results appear in the same reports, and everything uploads to Cloud together.
+**Problem:** you need to test a web UI (login form, dashboard rendering, data extraction) but raw Puppeteer has no integration with Glubean's assertion reporting, traces, or Cloud dashboard.
+**Alternative:** use Puppeteer directly — but you lose automatic screenshots on failure, HTTP trace capture, structured assertion reporting, and Cloud result upload. You also need a separate test runner and reporter.
+**This pattern:** `@glubean/browser` wraps Puppeteer (`puppeteer-core`) with auto-tracing, screenshot capture, and Glubean assertion integration. Tests use the same `test()` / `expect()` / `configure()` API as HTTP tests, results appear in the same reports, and everything uploads to Cloud together.
 
 > **Requires:** `npm install @glubean/browser`
 
@@ -124,7 +124,7 @@ await page.expectHidden(selector);
 
 // DOM queries
 const text = await page.textContent(selector);
-const html = await page.innerHTML(selector);
+const visibleText = await page.innerText(selector);  // visible (rendered) text
 const value = await page.inputValue(selector);
 const visible = await page.isVisible(selector);
 
@@ -137,7 +137,23 @@ await page.screenshot();
 // Wait
 await page.waitForURL(url);
 
-// Locator
+// Locator — CSS selector
 await page.locator(selector).click();
 await page.locator(selector).fill(text);
+
+// Semantic locators (prefer these over brittle CSS)
+await page.byRole("button", { name: "Submit" }).click();
+await page.byText("Welcome back").click();
+await page.byLabel("Email").fill("a@b.com");
+await page.byTestId("submit").click();
+```
+
+## Connecting to an existing Chrome (instead of launching)
+
+`browser()` also accepts `{ endpoint }` — a `ws://` CDP endpoint or an `http://`
+host to auto-discover — to attach to a Chrome you already run, instead of
+`launch: true`:
+
+```typescript
+browser({ endpoint: "ws://127.0.0.1:9222/devtools/browser/…", baseUrl: "BASE_URL" });
 ```

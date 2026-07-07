@@ -21,21 +21,21 @@ normal functional/contract coverage — load is opt-in (it generates real traffi
 ## Define a load plan
 
 A load plan = a **scenario** (the workload, reused across runs) + a **runner**
-(concurrency, duration, thresholds). Import from `@glubean/sdk`:
+(concurrency, duration, thresholds). Load APIs live under the `@glubean/sdk/load`
+subpath (not the main `@glubean/sdk` entry); HTTP is `ctx.http` inside a step:
 
 ```typescript
-import { loadScenario, loadRunner, feeder } from "@glubean/sdk";
-import { http } from "@glubean/sdk";
+import { loadScenario, loadRunner, feeder } from "@glubean/sdk/load";
 
 // 1. Scenario — the steps each virtual user repeats. Steps run in order;
 //    each step's requests are attributed to its endpoint + step in the report.
 const shopScenario = loadScenario<{ q: string }>("shop")
   .step("browse", async (ctx) => {
-    const res = await http.get("load/catalog", { searchParams: { q: ctx.input.q } });
+    const res = await ctx.http.get("load/catalog", { searchParams: { q: ctx.input.q } });
     ctx.expect(res.status).toBe(200);
   })
   .step("checkout", async (ctx) => {
-    const res = await http.post("load/checkout", { json: { items: [{ sku: "A1", qty: 1 }] } });
+    const res = await ctx.http.post("load/checkout", { json: { items: [{ sku: "A1", qty: 1 }] } });
     ctx.expect(res.status).toBe(201);
   });
 
@@ -64,11 +64,15 @@ Load steps get a **LoadContext**, not the full TestContext. Kept: `http`, `vars`
 `secrets`, `session`, `expect`, `assert`, `skip`, `fail`, `log`, `warn`,
 `pollUntil`, `setTimeout`. Added for load: `input` (per-iteration input from
 feeders), `iteration` (`{ id, index }`), `producerSlot` (`{ id, index }`),
-`now()`, `report` (checkpoint / primaryComplete).
+`now()`, `report` (checkpoint / primaryComplete), `metrics` (custom-metric
+handles — see below).
 
-**Removed** (don't fit concurrent load): `validate`, `trace`, `metric`,
-`action`, `event`, `getMemoryUsage`, `retryCount`. So do NOT call `ctx.metric()`
-inside a load step — use a functional test for that.
+**Removed** (don't fit concurrent load): `validate`, `trace`, `metric`
+(singular), `action`, `event`, `getMemoryUsage`, `retryCount`. The functional
+`ctx.metric()` is gone, but load has its **own** custom metrics: declare
+`rate` / `trend` / `counter` from `@glubean/sdk/load`, expose them via the
+runner's `metrics`, and record inside a step through `ctx.metrics.<name>` (gate
+them with `thresholds.customMetric`).
 
 ## Config keys
 
@@ -82,6 +86,8 @@ inside a load step — use a functional test for that.
 | `input` | `({ feed, iteration, producerSlot }) => sceneInput` per iteration |
 | `pacing.thinkTime` | Delay between steps (`"100ms"` or a distribution) |
 | `thresholds` | Pass/fail gates (see below) |
+| `metrics` | Custom-metric declarations (`rate` / `trend` / `counter`) exposed to `ctx.metrics` |
+| `continuation` | Async continuation / backlog control: `maxOutstanding`, `maxConcurrent`, `minPollInterval`, `drainTimeout`, `onBacklogFull` (`"block-producer"` \| `"fail-iteration"`) |
 | `report` | Bounded sample caps: `failureTraces`, `slowTransactionSummaries` |
 | `assertions.onFailure` | `"continue"` \| `"skipRemainingSteps"` \| `"abortIteration"` |
 | `abort` | `"precise"` (default) \| `"coarse"` — how a run abort reaches in-flight requests |
@@ -101,6 +107,11 @@ thresholds: {
 Expressions are comparison strings: `"<400ms"`, `"<5%"`, `">500"`. Each evaluated
 threshold lands in the artifact's `summary.thresholds[]` with `actual` + `pass`.
 
+Beyond `transaction` / `endpoints` / `steps`, thresholds also accept `primary`
+and `endToEnd` scopes (for async-continuation workloads), `continuation` (the
+continuation phase), and `customMetric` (gate a `rate`/`trend`/`counter` you
+declared in `metrics`).
+
 ## Traffic mix & table expansion
 
 Multiple weighted scenarios in one run:
@@ -119,7 +130,7 @@ export const mixedLoad = loadRunner("mixed", {
 One plan per data row (e.g. per region):
 
 ```typescript
-export const regionLoad = loadRunner.each(REGIONS)("region-{region}", (row) => ({
+export const regionLoad = loadRunner.each(REGIONS)("region-$region", (row) => ({
   scenario: scenarioForRegion(row.region),
   concurrency: 100,
   duration: "30s",
@@ -129,24 +140,19 @@ export const regionLoad = loadRunner.each(REGIONS)("region-{region}", (row) => (
 ## Run & upload
 
 ```bash
-glubean load tests/load/shop.load.ts     # Run one plan locally
-glubean load                             # Run the load suite/profile from glubean.yaml
-glubean load --upload                     # Run + upload (kind=load) to a target
-glubean load --upload --target tgt_abc    # Upload to a specific target
+glubean load tests/load/shop.load.ts          # Run one plan file
+glubean load tests/load/                       # Run every *.load.ts under a dir
+glubean load                                   # Run every *.load.ts under the cwd
+glubean load tests/load --upload               # Run + upload (kind=load) to a target
+glubean load tests/load --upload --upload-target tgt_abc   # Upload to a specific target
 ```
 
-In `glubean.yaml`, mark a suite as load by listing `load` in its `kinds`:
-
-```yaml
-suites:
-  load:
-    target: ./tests/load
-    kinds: [load]
-profiles:
-  perf:
-    suites: [load]
-    upload: { enabled: true, targetId: tgt_abc, tokenEnv: GLUBEAN_TOKEN }
-```
+`glubean load` takes a **file / directory / glob target** (default: cwd) and runs
+the matching `*.load.ts` plans directly. Load is **not** a `glubean.yaml` suite
+kind — `load` is not valid in a suite's `kinds:`, and `glubean load` does not read
+profiles/suites. Upload flags: `--upload`, `--upload-target <id>` (or
+`GLUBEAN_TARGET_ID`, else the project default), `--token`, `--project`,
+`--env-file`, `--upload-receipt-json`.
 
 See [cli-reference.md](cli-reference.md) for auth/upload details and
 [ci-workflow.md](ci-workflow.md) for gating perf in CI.
@@ -184,9 +190,11 @@ transaction breakdown, threshold table, samples).
   "20s") and let the user scale up — don't open with 1000 VUs.
 - **Always set thresholds** so the run has a pass/fail verdict and can gate CI;
   base them on the user's SLOs, or propose conservative ones and ask.
-- **Reuse functional knowledge.** A load scenario is the same `http` calls as a
-  functional test, just without per-request assertions beyond status/shape.
-- **Don't use `ctx.metric()` in load steps** (not available) — for custom
-  business metrics use a functional test ([patterns/metrics.md](patterns/metrics.md)).
+- **Reuse functional knowledge.** A load scenario is the same `ctx.http` calls as
+  a functional test, just without per-request assertions beyond status/shape.
+- **Custom metrics use the load API, not `ctx.metric()`.** The functional
+  `ctx.metric()` isn't available in a load step; declare `rate` / `trend` /
+  `counter` from `@glubean/sdk/load`, wire them through the runner's `metrics`,
+  record via `ctx.metrics.<name>`, and gate with `thresholds.customMetric`.
 - Point the user at the **Performance** tab after `--upload` to see the run and
   compare against a baseline run.

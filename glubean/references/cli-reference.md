@@ -72,8 +72,8 @@ Uploads are **target-scoped** — every run belongs to a target under a project.
 
 ```bash
 glubean run --upload                                                  # Run + upload to Cloud
-glubean run --upload --target tgt_abc                                 # Specify target (or GLUBEAN_TARGET_ID env)
-glubean run --upload --project prj_abc --target tgt_abc --token glb_xxx  # Full explicit
+glubean run --upload --upload-target tgt_abc                          # Specify target (or GLUBEAN_TARGET_ID env)
+glubean run --upload --project prj_abc --upload-target tgt_abc --token glb_xxx  # Full explicit
 ```
 
 Uploads POST to `/v1/projects/{projectId}/targets/{targetId}/runs`. The CLI sends a
@@ -94,14 +94,18 @@ glubean run --trace-limit 50             # Keep up to 50 trace files per test (d
 
 ## glubean load
 
-Run load-test plans — `.load.ts` files that define a `loadRunner(...)`. Mirrors the
-flags of `glubean run`.
+Run load-test plans — `.load.ts` files that define a `loadRunner(...)`. Takes a
+**file / directory / glob target** (default: cwd); it is NOT a `glubean.yaml`
+suite kind and does not read profiles/suites. Flags are a small upload-focused
+set (`--upload`, `--upload-target`, `--token`, `--project`, `--env-file`,
+`--upload-receipt-json`), not the full `glubean run` flag set.
 
 ```bash
-glubean load                             # Run the load suite/profile from glubean.yaml
+glubean load                             # Run every *.load.ts under the cwd
 glubean load tests/load/shop.load.ts     # Run a single load plan
+glubean load tests/load/                 # Run every *.load.ts under a dir
 glubean load --upload                    # Run + upload the load run (kind=load)
-glubean load --upload --target tgt_abc   # Upload to a specific target
+glubean load --upload --upload-target tgt_abc   # Upload to a specific target
 ```
 
 A load run produces a **LoadArtifact**: latency percentiles, throughput, error rate,
