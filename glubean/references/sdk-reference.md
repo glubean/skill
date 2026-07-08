@@ -164,7 +164,11 @@ ctx.setTimeout(ms)                    // Override timeout
 
 ## HTTP Client
 
-From `configure()` or `ctx.http`. Auto-traces requests.
+From `configure()` or `ctx.http`. Auto-traces requests. In real user projects,
+prefer a configured client exported from a surface module so base URL, auth,
+timeouts, and secrets stay centralized. Use `ctx.http` directly for scratch
+probes, low-level fixtures/session/bootstrap glue, and load scenario steps
+where the runner context is the intended execution surface.
 
 ```typescript
 http.get(url, options?).json<T>()
@@ -391,7 +395,7 @@ import { loadScenario, loadRunner, feeder } from "@glubean/sdk/load";
 const shop = loadScenario<{ q: string }>("shop")
   .step("browse", async (ctx) => {
     const res = await ctx.http.get("load/catalog", { searchParams: { q: ctx.input.q } });
-    ctx.expect(res.status).toBe(200);
+    ctx.expect(res).toHaveStatus(200);
   });
 
 export const shopLoad = loadRunner("shop-load", {
@@ -718,7 +722,7 @@ workflow("user-lifecycle")
   .call("delete-user", deleteUser.case("success"), { in: (s) => ({ params: { id: s.userId } }) });
 ```
 
-Full reference in [docs/sdk/contract-flow.mdx](docs/sdk/contract-flow.mdx).
+Full reference in [docs/sdk/workflow.mdx](docs/sdk/workflow.mdx).
 
 ### `defineHttpCase<Needs>(spec)` / `defineGrpcCase<Needs>(spec)` / `defineGraphqlCase<Needs>(spec)` — case at its own const site
 

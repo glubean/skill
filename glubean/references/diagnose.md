@@ -8,15 +8,15 @@ Agents should run through this checklist before writing tests in a project they 
 A well-initialized project has this layout. Items marked **(required)** must exist; **(recommended)** should exist for best-practice projects.
 
 ```
-package.json          (required)  — @glubean/sdk + @glubean/runner in devDependencies
+package.json          (required)  — @glubean/sdk + @glubean/runner plus the glubean CLI in dependencies or devDependencies
 .env                  (required)  — must contain BASE_URL
 .env.secrets          (required)  — gitignored, holds credentials
 .gitignore            (required)  — must ignore .env.secrets, .env.*.secrets, node_modules/, .glubean/, *.result.json, local/
 GLUBEAN.md            (recommended) — project-specific conventions for AI skill
 contracts/            (recommended) — contract.http.with() endpoint specs; may colocate workflow() specs
 workflows/            (optional)     — workflow() lifecycle specs when separated from contracts/
-tests/                (recommended) — permanent regression tests, run in CI
-explore/              (recommended) — exploratory tests, interactive iteration
+tests/                (recommended) — imperative checks and permanent regression tests
+explore/              (optional)     — exploratory tests, drafts, interactive reproductions
 schemas/              (recommended) — shared Zod response schemas
 types/                (recommended) — shared TypeScript response types
 data/                 (recommended) — test data files (JSON, CSV, YAML)
@@ -30,14 +30,14 @@ config/               (optional)  — shared HTTP client configuration (configur
 | Check | How to verify | Fix |
 |---|---|---|
 | package.json exists | File exists at project root | See init rule below |
-| @glubean/sdk in devDependencies | Read package.json | See init rule below |
-| @glubean/runner in devDependencies | Read package.json | Must be a DIRECT dependency (not only transitive via the `glubean` CLI). If missing, VSCode's test runner falls back to a bundled copy → two `@glubean/sdk` instances → `configure()` throws "values can only be accessed during test execution". Fix: `npm i -D @glubean/runner` (same version as sdk). See [patterns/configure.md](patterns/configure.md) "Runner must be installed" |
+| @glubean/sdk is installed | Read package.json dependencies/devDependencies | See init rule below |
+| @glubean/runner is installed | Read package.json dependencies/devDependencies | Must be a DIRECT dependency (not only transitive via the `glubean` CLI). If missing, VSCode's test runner falls back to a bundled copy → two `@glubean/sdk` instances → `configure()` throws "values can only be accessed during test execution". Fix by installing the runner at the same version as the SDK. See [patterns/configure.md](patterns/configure.md) "Runner must be installed" |
 | .env exists with BASE_URL | File exists, contains `BASE_URL=` | See init rule below, then set the real URL |
 | .env.secrets exists | File exists (can be empty) | See init rule below |
 | .gitignore has Glubean entries | Contains `.env.secrets`, `.glubean/`, `*.result.json` | See init rule below; for partially initialized repos, `--overwrite` may be appropriate |
 | contracts/ exists when using contract-first workflow | Directory exists | Create during project setup or contract-first adoption |
-| workflow files use `workflow()` | Search for `workflow(` exports in contracts/ or workflows/ | Convert old `contract.flow()` files when touching them |
-| tests/ or explore/ exists | Directory exists | See init rule below |
+| workflow files use `workflow()` | Search for `workflow(` exports in contracts/ or workflows/ | Convert legacy lifecycle files when touching them |
+| tests/ or contracts/ exists | Directory exists | See init rule below |
 | types/ exists | Directory exists | Create `types/` if the project is otherwise initialized; otherwise see init rule below |
 | No inline types in tests/ | Grep for `\.json<{` in tests/ files | Move inline types to `types/*.ts` |
 | No inline types in explore/ | Acceptable — explore/ allows inline types for speed | No action needed |
@@ -48,11 +48,12 @@ config/               (optional)  — shared HTTP client configuration (configur
 Do not create these files manually. Prompt the user to run:
 
 ```bash
-npx glubean@latest init                  # interactive wizard (try, test, or contract-first)
-npx glubean@latest init --contract-first # skip wizard, scaffold contract-first project
+npx glubean@latest init                  # interactive prompt
+npx glubean@latest init --no-interactive # runnable default: tests + contracts
+npx glubean@latest init --contract-first # contract-first scaffold
 ```
 
-The CLI handles package.json, dependencies, .env, .env.secrets, .gitignore, directory structure, demo tests, and runs `npm install`.
+The CLI handles package.json, dependencies, .env, .env.secrets, .gitignore, directory structure, generated checks, and runs `npm install`.
 
 ## Environment and secrets
 
@@ -100,7 +101,7 @@ When entering a project for the first time:
 2. If the project is missing core structure, prompt the user to run `npx glubean@latest init` — do not create files by hand.
 3. Detect the mode:
    - `contracts/` present with `.contract.ts` files → **contract-first mode**
-   - Only `tests/` and/or `explore/` → **simple mode** (default)
+   - Only `tests/` and/or `explore/` → **simple/test mode**
    - Both present → read `GLUBEAN.md` for project convention, fall back to simple mode if unclear
 4. If the project exists but has convention issues (inline types in tests/, missing tags, hardcoded secrets), fix them by refactoring.
 5. Read `GLUBEAN.md` if it exists — it overrides defaults. If it contains `view ./...` or `view ../...`, read those files too.

@@ -650,7 +650,7 @@ When writing contracts, follow this order:
 - Do not use `extensions` to smuggle user business state — it's for tool-interop metadata only (owner, tier, rate-limit hints). Business state belongs in `description` or the schemas themselves.
 - Do not write `extensions: { owner: "team-a" }` — TypeScript will reject it. Keys must start with `x-`: `{ "x-owner": "team-a" }`.
 - Do not set `contentType` on a case unless you actually need non-JSON serialization. It adds cognitive load for readers.
-- Do not write new `contract.flow()` syntax. Use top-level `workflow()` for lifecycle specs.
+- Use top-level `workflow()` for lifecycle specs.
 - Do not inline cases with `needs` and function-valued action fields. TypeScript can't correlate the schema with the function parameter type across sibling object keys. Use `defineHttpCase<Needs>` so the input shape is locked — see [attachment-model.md](attachment-model.md).
 - Do not put setup logic inside a contract case. The case is pure semantics. Lifecycle (login, seed data, cleanup) goes in a `contract.bootstrap()` overlay in a sibling `*.bootstrap.ts` file. See [attachment-model.md](attachment-model.md).
 - Do not declare `needs` and then write `headers: { Authorization: "Bearer {{TOKEN}}" }` (static template). With `needs`, headers must be a function: `headers: ({ token }) => ({ Authorization: `Bearer ${token}` })`. Static template strings are interpolated against env/secrets at the configure() boundary, not against per-case input.

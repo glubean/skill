@@ -9,9 +9,13 @@
 | `glubean run` | Run tests locally (a profile, a target, or both) |
 | `glubean load` | Run load tests locally (a .load.ts plan) + optional upload |
 | `glubean ci run` | Run the `ci` profile (= `glubean run --profile ci`) |
+| `glubean sync` | Sync source-derived projections to Cloud Specifications/OpenAPI |
+| `glubean contracts` | Project contract specs as markdown, JSON, OpenAPI, or named projections |
+| `glubean env` | Show or switch the active `.env` file |
 | `glubean scan` | Generate metadata.json from test files |
+| `glubean dry-run` | Project test shape without executing tests |
 | `glubean login` | Authenticate via device authorization (RFC 8628) — issues a `glb_` token |
-| `glubean init` | Initialize a new test project (interactive wizard) |
+| `glubean init` | Initialize a new test project |
 | `glubean redact` | Preview redaction on a result JSON file |
 | `glubean config mcp` | Install MCP server via `npx add-mcp` (auto-detects installed AI tools) |
 | `glubean spec split` | Dereference $refs and split OpenAPI spec into per-endpoint files |
@@ -94,18 +98,18 @@ glubean run --trace-limit 50             # Keep up to 50 trace files per test (d
 
 ## glubean load
 
-Run load-test plans — `.load.ts` files that define a `loadRunner(...)`. Takes a
-**file / directory / glob target** (default: cwd); it is NOT a `glubean.yaml`
-suite kind and does not read profiles/suites. Flags are a small upload-focused
-set (`--upload`, `--upload-target`, `--token`, `--project`, `--env-file`,
-`--upload-receipt-json`), not the full `glubean run` flag set.
+Run load-test plans — `.load.ts` files that define a `loadRunner(...)`.
+`glubean load` selects plans by explicit target (`file`, `dir`, or glob). It
+does not resolve `glubean.yaml` profiles for load selection in the current CLI.
+The `loadRunner(...)` owns virtual-user concurrency, duration, traffic mix, and
+load thresholds.
 
 ```bash
-glubean load                             # Run every *.load.ts under the cwd
-glubean load tests/load/shop.load.ts     # Run a single load plan
-glubean load tests/load/                 # Run every *.load.ts under a dir
-glubean load --upload                    # Run + upload the load run (kind=load)
-glubean load --upload --upload-target tgt_abc   # Upload to a specific target
+glubean load                             # Discover and run *.load.ts under the project
+glubean load tests/load/shop.load.ts     # Run a single load plan ad hoc
+glubean load tests/load/                 # Run every *.load.ts under a dir ad hoc
+glubean load tests/load/ --upload        # Upload load artifacts
+glubean load tests/load/ --upload-target tgt_abc    # Override the upload target
 ```
 
 A load run produces a **LoadArtifact**: latency percentiles, throughput, error rate,
@@ -126,6 +130,41 @@ glubean ci run                           # Run the ci profile
 glubean ci run --upload                  # ...and upload results to Cloud
 glubean ci run --suite tests             # Narrow to one suite
 ```
+
+---
+
+## glubean sync
+
+Sync source-derived projections to Cloud without running tests.
+
+```bash
+glubean sync                             # Sync current project projections
+glubean sync --env-file .env.staging     # Load project/token vars from an env pair
+glubean sync --project prj_abc123        # Override destination project
+glubean sync --allow-empty               # Intentionally clear project projections
+```
+
+Sync is **project-scoped**, not target-scoped. It publishes `test()`,
+`contract.http.with()`, `contract.browser.with()`, plugin-backed contracts,
+`workflow()`, and OpenAPI-shaped projections for Specifications and agent/spec
+context. It does not upload run evidence. Current Cloud code authorizes these
+writes with `runs:write`; see the token note in [docs/cloud/tokens.mdx](docs/cloud/tokens.mdx).
+
+---
+
+## glubean contracts
+
+Project contract specs locally.
+
+```bash
+glubean contracts                         # Markdown outline
+glubean contracts --format json           # Machine-readable projection
+glubean contracts --format openapi        # OpenAPI output
+glubean contracts --projection all        # Run named glubean.yaml projections
+```
+
+Use this for local reviews, coverage reports, and OpenAPI generation before or
+alongside `glubean sync`.
 
 ---
 
@@ -164,13 +203,16 @@ glubean login --auth-url <url>           # Override the auth endpoint
 
 ## glubean init
 
-Initialize a new test project with interactive wizard.
+Initialize a new test project.
 
 ```bash
-glubean init                             # Start wizard in current directory
+glubean init --no-interactive            # Runnable default scaffold: tests + contracts
+glubean init --no-interactive --base-url https://api.example.com
+glubean init                             # Interactive prompt in current directory
+glubean init --contract-first            # Contract-first scaffold
 ```
 
-Creates: `package.json`, `glubean.yaml` (suites + `local`/`ci`/`explore` profiles), `tests/`, `explore/`, `types/`, `.env`, `.env.secrets`, `.gitignore`.
+Current default init creates: `package.json`, `glubean.yaml` (tests + contracts suites, `local`/`ci`/`contract-smoke` profiles), `tests/`, `contracts/`, `.env`, `.env.secrets`, `.gitignore`, and `GLUBEAN.md`. It does not create `explore/` by default.
 
 ---
 
@@ -237,10 +279,11 @@ glubean validate-metadata -d ./tests     # Specify project root
 
 | Variable | Purpose | Used by |
 |----------|---------|---------|
-| `GLUBEAN_TOKEN` | Auth token (`glb_` prefix) | `run --upload`, `load --upload`, `ci run --upload` |
-| `GLUBEAN_PROJECT_ID` | Project short ID (e.g. `prj_…`) | `run --upload`, `load --upload`, `ci run --upload` |
+| `GLUBEAN_TOKEN` | Auth token (`glb_` prefix) | `run --upload`, `load --upload`, `ci run --upload`, `sync` |
+| `GLUBEAN_PROJECT_ID` | Project short ID (e.g. `prj_…`) | `run --upload`, `load --upload`, `ci run --upload`, `sync` |
 | `GLUBEAN_TARGET_ID` | Target short ID (e.g. `tgt_…`) | `run --upload`, `load --upload` |
-| `GLUBEAN_API_URL` | API server URL (default: `https://api.glubean.com`) | cloud uploads |
+| `GLUBEAN_API_URL` | Glubean Cloud API host, e.g. `https://api.staging.glubean.com`; the CLI derives the platform ingest host | cloud uploads and sync |
+| `GLUBEAN_PLATFORM_API_URL` | Platform ingest host override | cloud uploads and sync |
 
 ---
 
@@ -252,9 +295,11 @@ glubean validate-metadata -d ./tests     # Specify project root
 # 2. Run and verify
 glubean run --verbose
 
-# 3. Authenticate once (get a glb_ token)
-glubean login
+# 3. Store a glb_ token in .env.secrets or pass --token
 
 # 4. Upload results
 glubean run --upload
+
+# 5. Sync source projections for Specifications/OpenAPI
+glubean sync
 ```

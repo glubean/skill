@@ -2,7 +2,7 @@
 
 ## Why this pattern
 
-**Problem:** writing `fetch("https://api.example.com/users", { headers: { Authorization: "Bearer sk-xxx" } })` in every test duplicates the base URL, auth, and timeout config — and hardcodes secrets in source code.
+**Problem:** writing `fetch("https://api.example.com/users", { headers: { Authorization: "Bearer <secret value>" } })` in every test duplicates the base URL, auth, and timeout config — and hardcodes secrets in source code.
 **Alternative:** use `ctx.http.extend()` per test — but this still requires every test to know the base URL and auth headers, there is no centralized place to change them, and secrets are not managed.
 **This pattern:** `configure()` creates a shared HTTP client with `{{KEY}}` interpolation from `.env` / `.env.secrets`. One file (`config/api.ts`) controls base URL, auth, headers, and plugins for every test that imports it. Change the URL once, every test follows. Secrets never appear in source code.
 
@@ -11,7 +11,7 @@
 | File | What goes here | Committed to git? | Example |
 |------|---------------|-------------------|---------|
 | `.env` | Public config: URLs, usernames, feature flags | Yes | `BASE_URL=https://api.example.com` |
-| `.env.secrets` | Credentials: API keys, tokens, passwords | **No** (gitignored) | `API_KEY=sk-live-xxx` |
+| `.env.secrets` | Credentials: API keys, tokens, passwords | **No** (gitignored) | `API_KEY=<secret value>` |
 
 **Rule of thumb:** if leaking it would be a security risk, it goes in `.env.secrets`.
 
@@ -23,8 +23,8 @@ In code, use `{{KEY}}` to reference values from either file — the SDK resolves
   GITHUB_USER=glubean
 
 .env.secrets:
-  API_KEY=sk-live-xxx
-  GITHUB_TOKEN=ghp_xxx
+  API_KEY=<secret value>
+  GITHUB_TOKEN=<secret value>
 ```
 
 ## Basic API client
@@ -56,23 +56,25 @@ GITHUB_USER=glubean
 
 `.env.secrets`:
 ```
-API_KEY=sk_live_xxx
+API_KEY=<secret value>
 ```
 
-## Quick prototyping — literal values
+## Quick prototyping — literal non-secret values
 
-All values support literal strings too. Skip `.env` files when you just want to try something:
+All values support literal strings too. Use literals only for non-sensitive config when you just want to try something:
 
 ```typescript
 export const { http: api } = configure({
   http: {
     prefixUrl: "https://api.example.com",    // literal URL
     headers: {
-      Authorization: "Bearer sk-test-123",   // literal token (don't commit this!)
+      Accept: "application/json",            // literal non-secret header
     },
   },
 });
 ```
+
+Do not put tokens, passwords, API keys, cookies, or session IDs in source code, even for a quick prototype. Use `.env.secrets` plus `{{KEY}}`.
 
 You can also mix:
 
@@ -96,7 +98,7 @@ export const getUser = test(
   { id: "get-user", tags: ["users"] },
   async (ctx) => {
     const res = await api.get("users/1");
-    ctx.expect(res.status).toBe(200);
+    ctx.expect(res).toHaveStatus(200);
   },
 );
 ```
@@ -201,7 +203,7 @@ export const { ai } = configure({
 });
 ```
 
-> Use `defineClientFactory` for per-file clients. `definePlugin` is reserved for plugin manifests (global matchers / protocols) installed via `installPlugin` in `glubean.setup.ts` — see [plugins.mdx](../docs/sdk/plugins.mdx).
+> Use `defineClientFactory` for per-file clients. `definePlugin` is reserved for plugin manifests (global matchers / protocols) installed via `installPlugin` in `glubean.setup.ts` — see [plugins/index.mdx](../docs/sdk/plugins/index.mdx).
 
 ## Anti-patterns
 
@@ -219,7 +221,7 @@ const res = await fetch("https://api.example.com/users");
 const res = await api.get("users").json();
 
 // ❌ Hardcoded secret
-headers: { Authorization: "Bearer sk_live_xxx" }
+headers: { Authorization: "Bearer <secret value>" }
 
 // ✅ Use secrets interpolation or require
 headers: { Authorization: "Bearer {{API_KEY}}" }

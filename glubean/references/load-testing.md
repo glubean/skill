@@ -32,11 +32,11 @@ import { loadScenario, loadRunner, feeder } from "@glubean/sdk/load";
 const shopScenario = loadScenario<{ q: string }>("shop")
   .step("browse", async (ctx) => {
     const res = await ctx.http.get("load/catalog", { searchParams: { q: ctx.input.q } });
-    ctx.expect(res.status).toBe(200);
+    ctx.expect(res).toHaveStatus(200);
   })
   .step("checkout", async (ctx) => {
     const res = await ctx.http.post("load/checkout", { json: { items: [{ sku: "A1", qty: 1 }] } });
-    ctx.expect(res.status).toBe(201);
+    ctx.expect(res).toHaveStatus(201);
   });
 
 // 2. Runner — concurrency + duration + thresholds. EXPORT it so the CLI finds it.
@@ -112,6 +112,28 @@ and `endToEnd` scopes (for async-continuation workloads), `continuation` (the
 continuation phase), and `customMetric` (gate a `rate`/`trend`/`counter` you
 declared in `metrics`).
 
+### Stable endpoint keys
+
+Performance and Benchmarks group load evidence by endpoint key. Static paths are
+easy, but dynamic load URLs can otherwise fragment into many literal endpoints.
+When a load step hits a templated endpoint, pass the canonical endpoint through
+the non-wire `context.glubeanRoute` option:
+
+```typescript
+const itemScenario = loadScenario<{ id: string }>("item")
+  .step("get item", async (ctx) => {
+    const res = await ctx.http.get(`items/${ctx.input.id}`, {
+      context: { glubeanRoute: "GET /items/:id" },
+    });
+
+    ctx.expect(res).toHaveStatus(200);
+  });
+```
+
+The endpoint key is used only by Glubean reporting; it is not sent to the system
+under test. Contracts add this metadata automatically. Load scenarios are raw
+runtime workloads, so declare it when you want clean per-endpoint comparisons.
+
 ## Traffic mix & table expansion
 
 Multiple weighted scenarios in one run:
@@ -140,17 +162,18 @@ export const regionLoad = loadRunner.each(REGIONS)("region-$region", (row) => ({
 ## Run & upload
 
 ```bash
-glubean load tests/load/shop.load.ts          # Run one plan file
-glubean load tests/load/                       # Run every *.load.ts under a dir
-glubean load                                   # Run every *.load.ts under the cwd
-glubean load tests/load --upload               # Run + upload (kind=load) to a target
-glubean load tests/load --upload --upload-target tgt_abc   # Upload to a specific target
+glubean load                                   # Discover and run *.load.ts under the project
+glubean load tests/load/shop.load.ts           # Run one plan file ad hoc
+glubean load tests/load/                       # Run every *.load.ts under a dir ad hoc
+glubean load tests/load/ --upload              # Upload each completed load artifact
+glubean load tests/load/ --upload-target tgt_abc   # Override the upload target
 ```
 
-`glubean load` takes a **file / directory / glob target** (default: cwd) and runs
-the matching `*.load.ts` plans directly. Load is **not** a `glubean.yaml` suite
-kind — `load` is not valid in a suite's `kinds:`, and `glubean load` does not read
-profiles/suites. Upload flags: `--upload`, `--upload-target <id>` (or
+`glubean load` selects plans by explicit target (`file`, `dir`, or glob). It
+does not resolve `glubean.yaml` profiles for load selection in the current CLI.
+The `loadRunner(...)` owns virtual-user concurrency, duration, traffic mix,
+thresholds, and the emitted `LoadArtifact`. Upload flags include `--upload`,
+`--upload-target <id>` (or
 `GLUBEAN_TARGET_ID`, else the project default), `--token`, `--project`,
 `--env-file`, `--upload-receipt-json`.
 
@@ -181,6 +204,20 @@ On the Cloud dashboard these surface in the target's **Performance** tab
 config, KPI cards, over-time timeline, latency histogram, per-endpoint table,
 transaction breakdown, threshold table, samples).
 
+## Performance vs Benchmarks
+
+Both surfaces read uploaded `kind=load` evidence, but they answer different
+questions:
+
+- **Performance** — one target/source over time, plus guarded run-vs-run
+  comparison inside that target. Use it for drift, baselines, capacity, and SLA
+  threshold monitoring.
+- **Benchmarks** — the intended cross-source comparison model: several source
+  targets under the same `loadRunner` plan id. Treat it as product-surface
+  dependent; if the user's Cloud does not show a Benchmarks area, direct them to
+  the target's Performance tab and record the product/docs mismatch instead of
+  inventing a workflow.
+
 ## Agent behavior
 
 - **Opt-in only.** Never author load tests as part of routine coverage — they
@@ -192,9 +229,13 @@ transaction breakdown, threshold table, samples).
   base them on the user's SLOs, or propose conservative ones and ask.
 - **Reuse functional knowledge.** A load scenario is the same `ctx.http` calls as
   a functional test, just without per-request assertions beyond status/shape.
+- **Set stable endpoint keys** for dynamic URLs with `context.glubeanRoute` so
+  Cloud does not split one endpoint across literal IDs.
 - **Custom metrics use the load API, not `ctx.metric()`.** The functional
   `ctx.metric()` isn't available in a load step; declare `rate` / `trend` /
   `counter` from `@glubean/sdk/load`, wire them through the runner's `metrics`,
   record via `ctx.metrics.<name>`, and gate with `thresholds.customMetric`.
-- Point the user at the **Performance** tab after `--upload` to see the run and
-  compare against a baseline run.
+- Point the user at the **Performance** tab after `--upload` to inspect one
+  target over time. Mention **Benchmarks** only when their Cloud instance exposes
+  that surface and they are comparing several source targets under the same
+  authored load plan.

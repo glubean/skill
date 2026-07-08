@@ -22,7 +22,7 @@ Same spec feeds both. Authoring the contract is standard (like contract.http).
 // glubean.setup.ts  (project root — the runner auto-discovers + bootstraps it)
 import { installPlugin } from "@glubean/sdk";
 import browserPlugin from "@glubean/browser";
-installPlugin(browserPlugin);            // registers contract.browser (Mode A adapter)
+await installPlugin(browserPlugin);       // registers contract.browser (Mode A adapter)
 
 // surfaces/dashboard-ui.ts
 import { configure, contract } from "@glubean/sdk";

@@ -154,17 +154,35 @@ Returns: `{ metadata }` — full bundle metadata including test count, file hash
 
 Use this for coverage audits and gap reports: inventory files and tags first, then cross-reference the result with `context/` or OpenAPI docs before opening many test files by hand.
 
+### Contract and projection tools
+
+#### `glubean_extract_contracts`
+
+Extract full contract metadata by dynamically importing project contract modules. Use this when you need schema/security/case details for a coverage report or OpenAPI-quality analysis.
+
+#### `glubean_project_contracts`
+
+Return a lightweight, feature-grouped contract inventory. Use this for quick contract coverage summaries when full schema detail is not needed.
+
+#### `glubean_openapi`
+
+Generate an OpenAPI 3.1 document from `contract.http.with()` definitions. Use this when the user asks for an OpenAPI spec or wants to review how code-authored contracts project into an API document.
+
+#### `glubean_diagnose_config`
+
+Inspect local Glubean project config, env files, package state, and expected test directories. Use this before hand-debugging setup drift.
+
 ### Cloud tools (require Glubean Cloud project)
 
-These tools call the Glubean Open Platform API. They require `apiUrl`, `token`, `projectId`, and/or `bundleId`.
+These tools call the Glubean Open Platform API. They require `apiUrl`, `token`, `projectId`, and usually `targetId`.
 
 | Tool | What it does |
 |---|---|
-| `glubean_open_trigger_run` | Trigger a remote run for a project bundle |
+| `glubean_open_upload_run` | Upload the most recent local MCP run snapshot to Cloud, equivalent to `glubean run --upload` for that local result |
 | `glubean_open_get_run` | Poll run status by run ID |
 | `glubean_open_get_run_events` | Page through run events (log/assertion/trace/result) |
 
-Use these when the user wants to trigger a Cloud run from within the agent conversation, or to tail a run triggered by CI.
+There is no remote trigger path in the current MCP server. Run locally with `glubean_run_local_file`, then upload that snapshot with `glubean_open_upload_run`, or use the CLI (`glubean run --upload` / `glubean ci run --upload`) for human/CI flows.
 
 ### Cloud failure diagnosis
 
@@ -242,6 +260,7 @@ The list replaces the default — include the defaults if you still want them.
 |---|---|
 | Agent in local project, MCP available | **MCP** (`glubean_run_local_file`) |
 | Agent exploring API, needs response shape | **MCP** (with `includeTraces: true`) |
+| Agent needs to upload the local MCP run it just executed | **MCP** (`glubean_open_upload_run`) |
 | CI pipeline (`npm run test:ci`) | **CLI** (`glubean ci run`) |
 | Cloud upload from CI | **CLI** (`glubean ci run --upload`) |
 | MCP not available in environment | **CLI** (fallback only) |

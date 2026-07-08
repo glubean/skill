@@ -7,7 +7,7 @@ description: >-
 license: MIT
 metadata:
   author: glubean
-allowed-tools: Read Write Edit Glob Grep Bash WebFetch mcp__glubean__glubean_run_local_file mcp__glubean__glubean_discover_tests mcp__glubean__glubean_list_test_files mcp__glubean__glubean_get_last_run_summary mcp__glubean__glubean_get_local_events mcp__glubean__glubean_get_metadata mcp__glubean__glubean_open_get_run mcp__glubean__glubean_open_get_run_events mcp__glubean__glubean_open_trigger_run
+allowed-tools: Read Write Edit Glob Grep Bash WebFetch mcp__glubean__glubean_run_local_file mcp__glubean__glubean_discover_tests mcp__glubean__glubean_list_test_files mcp__glubean__glubean_get_last_run_summary mcp__glubean__glubean_get_local_events mcp__glubean__glubean_get_metadata mcp__glubean__glubean_project_contracts mcp__glubean__glubean_extract_contracts mcp__glubean__glubean_openapi mcp__glubean__glubean_diagnose_config mcp__glubean__glubean_open_upload_run mcp__glubean__glubean_open_get_run mcp__glubean__glubean_open_get_run_events
 ---
 
 # Glubean
@@ -80,7 +80,7 @@ Then route by intent plus environment:
   - "Load test /checkout at 100 concurrent users"
   - "What's the p95 / throughput under load?"
   - "Add a performance gate to CI"
-  - → Read [references/load-testing.md](references/load-testing.md); author a `*.load.ts` with `loadScenario()` + `loadRunner()` + thresholds, run with `glubean load`
+  - → Read [references/load-testing.md](references/load-testing.md); author a `*.load.ts` with `loadScenario()` + `loadRunner()` + thresholds, run with `glubean load <file|dir|glob>` and add `--upload` / `--upload-target` only when the user intentionally wants Cloud upload
   - → Opt-in only — it generates real concurrent traffic; never auto-write load tests during routine functional coverage
 
 ## Global rules
@@ -101,11 +101,13 @@ Apply these unless project-specific instructions override them:
 12. Use `test.each` and `test.pick` only when every case exercises the same endpoint or the same operation pattern. If endpoints are unrelated, write separate exported tests. **Test IDs must include a `$field` or `$_pick` placeholder** so each case gets a unique ID at runtime (e.g. `"search-$q"`, `"user-$_pick"`).
 13. Auth configuration requires explicit user confirmation. Before writing any auth code, present your reasoning (strategy, header names, secret names, source of evidence) and wait for the user to confirm or correct. Do not silently configure auth.
 14. Do not echo secret values back to the user. In generated code and configs, keep `{{KEY}}` placeholders instead of resolved values; when quoting CLI output or response bodies back in chat, strip or mask `Authorization` headers, `Cookie` / `Set-Cookie` values, and any token-like fields (bearer tokens, API keys, session IDs). If the user shares a redacted-looking string (e.g. `sk-****`), do not try to un-redact it or guess the full value from context.
-15. If core project structure is missing, do not hand-create the scaffold. Prompt the user to run `npx glubean@latest init`.
+15. If core project structure is missing, do not hand-create the scaffold. Recommend `npx glubean@latest init --no-interactive` when the target directory/base URL are known, or `npx glubean@latest init` when the user wants the interactive prompt.
 16. When the user confirms a project-level decision (auth strategy, context location, naming convention, business rule), suggest adding it to `GLUBEAN.md` so future sessions pick it up.
 17. Use `GLUBEAN.md` for project-level business rules, role/state semantics, and naming decisions. Do not hand-maintain endpoint matrices, status tables, request/response shapes, or case inventories there; those belong in `contracts/` and should be surfaced via projection or Cloud.
-18. Do not author new `contract.flow()` files. Use top-level `workflow()` instead. `contract.http.with()` defines endpoint behavior; `workflow()` composes existing contract cases with `call()` / `poll()` and typed state; `test()` remains the imperative runtime escape hatch for cases that are not worth projecting.
+18. Author lifecycle specs with top-level `workflow()`. `contract.http.with()` defines endpoint behavior; `workflow()` composes existing contract cases with `call()` / `poll()` and typed state; `test()` remains the imperative runtime escape hatch for cases that are not worth projecting.
 19. Do not put `setup` / `teardown` inside contract cases. Contract cases are semantic promises (`description`, `given`, `needs`, `expect`, `verifyRules`, `runnability`). Runtime setup/cleanup belongs in `contract.bootstrap()` overlays, `defineSession()`, `workflow().setup/teardown()`, or `test()` builder setup/teardown depending on the problem.
+20. Keep upload and sync separate. `glubean run --upload` / `glubean load ... --upload` send target-scoped evidence. `glubean sync` sends project-scoped source projections for Specifications/OpenAPI/agent context and does not run tests.
+21. Current Cloud code gates `glubean sync` projection writes with `runs:write` even though the token catalog includes `contracts:write` for the intended contracts/sync scope. Teach the live behavior first, and call out the scope mismatch when precision matters.
 
 For detailed navigation, start with [references/index.md](references/index.md).
 

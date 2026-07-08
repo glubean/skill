@@ -89,7 +89,7 @@ Build one slice that exercises real complexity against the minimal shape from Ph
 From the approved slice, freeze the remaining conventions:
 
 - Assertion depth: status-only vs key fields vs schema
-- When to use builder flows vs independent tests
+- When to use `workflow()` vs builder-style raw tests vs independent checks
 - Teardown policy for write tests
 - Naming conventions for test IDs
 - When to extract to `types/` or `schemas/`

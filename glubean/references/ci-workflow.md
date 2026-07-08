@@ -43,25 +43,23 @@ defaults:
     replacementFormat: simple
 
 suites:
+  contracts:
+    target: ./contracts
+    kinds: [contract, flow]
   tests:
     target: ./tests
-    kinds: [test]
-  explore:
-    target: ./explore
     kinds: [test]
 
 profiles:
   local:                 # bare `glubean run` / npm test
-    suites: [tests]
+    suites: [tests, contracts]
   ci:                    # `glubean ci run` / npm run test:ci
-    suites: [tests]
+    suites: [tests, contracts]
     execution:
       failFast: true
     reporters:
       junit: .glubean/results/junit.xml
       resultJson: .glubean/results/ci.result.json
-  explore:
-    suites: [explore]
 ```
 
 ### package.json scripts
@@ -71,7 +69,7 @@ profiles:
   "scripts": {
     "test": "glubean run --profile local",
     "test:ci": "glubean ci run",
-    "explore": "glubean run --profile explore"
+    "sync": "glubean sync"
   }
 }
 ```
@@ -149,6 +147,12 @@ Store the token in the CI provider's secret store, not in the repo. Because
 `ci run` resolves a profile, your `defaults.redaction` rules are applied before
 upload.
 
+If CI should publish changed Specifications/OpenAPI without waiting for a run,
+add a separate `glubean sync` step. Sync is project-scoped and does not need a
+target ID. Current Cloud code still accepts sync writes through `runs:write`;
+if using a future `contracts:write` token, verify the backend route supports it
+before removing `runs:write`.
+
 ## Metadata and validation
 
 If the project uses metadata sync as a gate, also consider:
@@ -165,7 +169,7 @@ When creating CI for the user:
 
 1. Reuse the repo's existing CI conventions if they already exist.
 2. Add or update the `ci` profile in `glubean.yaml` (and matching `package.json` scripts) before editing the CI workflow file.
-3. Keep CI focused on `tests/`, not `explore/`.
+3. Keep CI focused on `tests/` and `contracts/`, not `explore/`.
 4. Prefer stable output locations for result JSON and JUnit XML (set them in `reporters`).
 5. Ask before adding Cloud upload if credentials are not already configured.
 6. After creating CI, explain the profile, the script names, and the artifacts they will produce.
