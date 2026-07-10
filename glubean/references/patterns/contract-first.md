@@ -129,7 +129,7 @@ The contract literal supports two case styles. Use the protocol-specific `define
 
 | Pattern | Use when | Type-locks `needs` ↔ action fields |
 |---|---|---|
-| **Inline literal** `cases: { key: { ... } }` | Static body / params; no runtime input | No (TypeScript can't correlate sibling fields) |
+| **Inline literal** `cases: { key: { ... } }` | Static body / pathParams; no runtime input | No (TypeScript can't correlate sibling fields) |
 | **`defineHttpCase` / `defineGrpcCase` / `defineGraphqlCase` + shorthand** `cases: { key }` | Case has `needs` and function-valued action fields | Yes (`<Needs>` generic flows through) |
 
 For the canonical v10 pattern (per-case Needs + overlay), see [attachment-model.md](attachment-model.md). This section shows both styles for reference.
@@ -207,7 +207,7 @@ const ProfileSchema = z.object({
 });
 
 // Case bound at its own const site — the <Needs> generic is type-locked
-// across `needs` schema and `headers`/`body`/`params`/`query` functions.
+// across `needs` schema and `headers`/`body`/`pathParams`/`query` functions.
 const authorized = defineHttpCase<{ token: string }>({
   description: "Valid bearer token returns the caller's profile.",
   needs: z.object({ token: z.string() }),
@@ -331,12 +331,12 @@ At runtime every case is skipped with the deprecation reason. In OpenAPI output 
 
 ### Parameter schemas (OpenAPI parameter types)
 
-By default `params` and `query` accept `Record<string, string>` — simple key/value. When you need the OpenAPI spec to show the parameter's type, use `ParamValue` object form:
+By default `pathParams` and `query` accept `Record<string, string>` — simple key/value. When you need the OpenAPI spec to show the parameter's type, use `ParamValue` object form:
 
 ```typescript
 success: {
   description: "Fetches user by UUID.",
-  params: {
+  pathParams: {
     // String shorthand — no schema in OpenAPI output (defaults to string)
     tenantId: "t_42",
     // Object form — schema, description, required, deprecated flow to OpenAPI
@@ -501,10 +501,10 @@ export const userLifecycle = workflow("user-lifecycle")
   })
   .call("read-user", getUser.case("success"), {
     // in reads workflow state and produces inputs for the referenced case.
-    in: (s) => ({ params: { id: s.userId } }),
+    in: (s) => ({ id: s.userId }),
   })
   .call("delete-user", deleteUser.case("success"), {
-    in: (s) => ({ params: { id: s.userId } }),
+    in: (s) => ({ id: s.userId }),
   });
 ```
 

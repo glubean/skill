@@ -277,7 +277,7 @@ export const getUser = userApi("get-user", {
   cases: {
     found: {
       description: "Existing user returns full profile.",
-      params: { id: "u_1" },
+      pathParams: { id: "u_1" },
       expect: { status: 200, schema: UserSchema },
     },
   },
@@ -291,7 +291,8 @@ Rules:
 - Case `description` is required in HTTP cases and should describe business behavior.
 - Use `expect.schema` / `expect.headers` for response validation.
 - Use `given` for world-state preconditions and `verifyRules` to project opaque `verify()` logic.
-- Use `needs` plus `defineHttpCase<Needs>()` when `body` / `headers` / `params` / `query` depend on per-case logical input.
+- `pathParams` fills the endpoint's `:key` PATH segments (`pathParams: { id: "u_1" }` + `GET /users/:id` → `GET /users/u_1`); query-string parameters go in `query`. The old field name `params` is a **deprecated alias** of `pathParams` — same behavior, but never write it in new code, and never set both on one case (construction-time error).
+- Use `needs` plus `defineHttpCase<Needs>()` when `body` / `headers` / `pathParams` / `query` depend on per-case logical input.
 - Do not put `setup` / `teardown` on cases; use `contract.bootstrap()` overlays, `defineSession()`, `workflow()`, or `test()` depending on ownership.
 
 ### defineHttpCase
@@ -710,12 +711,33 @@ Bare `contract.http()` is removed. Use `contract.http.with()` and call the retur
 Composes existing contract cases into a workflow. State flows through pure synchronous `in` / `out` callbacks; async work goes in `.action()`, synchronous transforms go in `.compute()`, and assertions go in `.check()`.
 
 ```typescript
+// A case consumed via a workflow `in` lens must declare `needs` and map it
+// with function-valued action fields (unlike the static `getUser` example
+// above, whose case ref takes no input). Use defineHttpCase so `needs` and
+// `pathParams` stay type-locked:
+const readUserSuccess = defineHttpCase<{ id: string }>({
+  description: "Existing user returns full profile.",
+  needs: z.object({ id: z.string() }),
+  pathParams: ({ id }) => ({ id }),
+  expect: { status: 200, schema: UserSchema },
+});
+
+export const readUser = userApi("read-user", {
+  endpoint: "GET /users/:id",
+  description: "Read a user profile by id.",
+  cases: { success: readUserSuccess },
+});
+
 workflow("user-lifecycle")
   .meta({ description: "...", tags: ["e2e"] })
   .call("create-user", createUser.case("success"), { out: (_s, res) => ({ userId: res.body.id }) })
-  .call("read-user", getUser.case("success"),      { in: (s) => ({ params: { id: s.userId } }) })
-  .call("delete-user", deleteUser.case("success"), { in: (s) => ({ params: { id: s.userId } }) });
+  // `in` returns the case's needs-shaped LOGICAL input (not an adapter patch);
+  // the case's own `pathParams: ({ id }) => ({ id })` maps it onto the URL.
+  .call("read-user", readUser.case("success"),     { in: (s) => ({ id: s.userId }) })
+  .call("delete-user", deleteUser.case("success"), { in: (s) => ({ id: s.userId }) });
 ```
+
+(`deleteUser` follows the same `needs` + function-valued `pathParams` shape as `readUser`.)
 
 Full reference in [docs/sdk/contract-flow.mdx](docs/sdk/contract-flow.mdx).
 

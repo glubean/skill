@@ -29,7 +29,7 @@ const ProfileSchema = z.object({
 const authorized = defineHttpCase<{ token: string }>({
   description: "Valid bearer token returns the caller's profile",
   needs: z.object({ token: z.string() }),
-  // headers, body, params, query are now functions of `Needs`
+  // headers, body, pathParams, query are now functions of `Needs`
   headers: ({ token }) => ({ Authorization: `Bearer ${token}` }),
   expect: { status: 200, schema: ProfileSchema },
 });
@@ -38,7 +38,7 @@ const authorized = defineHttpCase<{ token: string }>({
 Key points:
 - The `<{ token: string }>` generic is the case's **logical input type**. Type-locked: a typo in `headers: ({ tkoen }) => ...` is a compile error, not a runtime surprise.
 - `needs` is the runtime schema for the same shape — used by the runner to validate input from overlays or `--input-json`.
-- Function-valued action fields (`headers`, `body`, `params`, `query`) take `Needs` as their parameter and produce the wire shape.
+- Function-valued action fields (`headers`, `body`, `pathParams`, `query`) take `Needs` as their parameter and produce the wire shape.
 - `defineHttpCase` returns a normal case object — assign it to a `const` and reference it in the contract.
 
 gRPC and GraphQL use the same pattern through their protocol packages:

@@ -15,14 +15,15 @@ Use `contract.http.with()` to declare endpoint behavior as named cases. Each cas
 import { contract, configure } from "@glubean/sdk";
 import { z } from "zod";
 
-const { api } = configure({
+const { http: api } = configure({
   http: { prefixUrl: "{{BASE_URL}}" },
 });
 
 // Create a scoped instance. Every contract shares the same client, security, tags.
-const userApi = contract.http.with("user", {
+const publicApi = contract.http.with("public", {
   client: api,
-  security: "bearer",
+  security: null,
+  tags: ["users"],
 });
 
 const UserSchema = z.object({
@@ -32,7 +33,7 @@ const UserSchema = z.object({
 });
 
 // @contract
-export const createUser = userApi("create-user", {
+export const createUser = publicApi("create-user", {
   endpoint: "POST /users",
   feature: "User Registration",
   description: "Create a new user account",
@@ -81,6 +82,8 @@ Instance defaults:
 | `feature` | `string` | Default feature grouping key |
 | `extensions` | `Extensions` ([see below](#openapi-extensions)) | OpenAPI `x-*` extensions inherited by all contracts |
 
+`security` describes the contract for projection output such as OpenAPI and Specifications. It does **not** add runtime credentials by itself. Runtime auth still belongs in the `client` you pass to `.with()` or a case-level `client` override.
+
 Instances can be chained: `userApi.with("scoped", { ... })` creates a nested instance where tags and extensions merge.
 
 ## Contract-level fields
@@ -106,7 +109,8 @@ Per-case `client` is still allowed and overrides the instance's client. `client`
 | `body` | object / fn / FormData / URLSearchParams | No | Request body. Can be a function of logical input: `(input) => ({...})` |
 | `contentType` | `string` | No | Override request body serialization (default: `"application/json"`) |
 | `headers` | object / fn | No | Request headers. Can be a function of logical input |
-| `params` | `Record<string, ParamValue>` | No | URL path parameters |
+| `pathParams` | `Record<string, ParamValue>` / fn | No | URL **path** parameters — fill the endpoint's `:key` segments. Can be a function of logical input |
+| `params` | — | No | **Deprecated alias** of `pathParams` (same type, same behavior). Setting both on one case is a construction-time error |
 | `query` | `Record<string, ParamValue>` | No | Query string parameters |
 | `client` | HTTP client | No | Override instance's client (useful for auth testing) |
 | `verify` | fn | No | Custom assertions after response: `async (ctx, response) => void` |
@@ -122,7 +126,7 @@ Per-case `client` is still allowed and overrides the instance's client. `client`
 | `tags` | `string[]` | No | Case-specific tags (merged with contract-level tags) |
 | `extensions` | `Extensions` ([see below](#openapi-extensions)) | No | OpenAPI `x-*` extensions on the case, merged over contract + instance |
 
-Contract cases are semantic. They do not own setup/teardown. Use `given` to describe preconditions, `needs` to declare logical input, and satisfy those inputs with `contract.bootstrap()` overlays, `defineSession()`, `workflow().call(..., { in })`, or explicit runner input.
+Contract cases are **semantic** — they do not own setup/teardown. Use `given` to describe preconditions, `needs` to declare logical input, and satisfy those inputs with `contract.bootstrap()` overlays, `defineSession()`, `workflow().call(..., { in })`, or explicit runner input.
 
 ## `expect`
 
@@ -154,7 +158,7 @@ export const getUser = userApi("get-user", {
   cases: {
     found: {
       description: "Returns full user profile by ID",
-      params: { id: "user-123" },
+      pathParams: { id: "user-123" },
       expect: { status: 200, schema: UserSchema },
     },
   },
@@ -237,7 +241,7 @@ cases: {
 
 ## Logical input with `defineHttpCase`
 
-Use `defineHttpCase<Needs>()` when a case declares `needs` and has function-valued action fields. It type-locks `needs` to `body`, `headers`, `params`, and `query`.
+Use `defineHttpCase<Needs>()` when a case declares `needs` and has function-valued action fields. It type-locks `needs` to `body`, `headers`, `pathParams`, and `query`.
 
 ```typescript
 import { defineHttpCase } from "@glubean/sdk";
@@ -273,13 +277,15 @@ const duplicateEmail = defineHttpCase<{ email: string }>({
 });
 ```
 
-`runnability.requireAttachment` is a hard bare-run gate. The case must receive input from a bootstrap overlay, explicit runner input, or a workflow `in` lens. Use `--force-standalone` only for author-debug, never CI.
+`runnability.requireAttachment` is a hard bare-run gate. The case must receive
+input from a bootstrap overlay, explicit runner input, or a workflow `in`
+mapping. Use `--force-standalone` only for author-debug, never CI.
 
 `runnability.requireSession` requires project session state, usually produced by `defineSession()`.
 
 ## Inbound cases
 
-Use `inboundCase()` for counterparty promises such as webhooks. Inbound cases are projected but not runnable as standalone tests; await them from `workflow().poll()`.
+Use `inboundCase()` for counterparty promises such as webhooks. Inbound cases are projected but not runnable as standalone tests; await them from [`workflow().poll()`](/sdk/contract-flow).
 
 ```typescript
 import { inboundCase } from "@glubean/sdk";
@@ -368,7 +374,7 @@ success: {
 notFound: {
   description: "Unknown product returns 404",
   severity: "info",  // informational — doesn't need alert
-  params: { id: "99999" },
+  pathParams: { id: "99999" },
   expect: { status: 404 },
 },
 ```
@@ -387,19 +393,19 @@ export const deleteUser = userApi("delete-user", {
   cases: {
     success: {
       description: "Admin can delete a user",
-      params: { id: "user-123" },
+      pathParams: { id: "user-123" },
       expect: { status: 204 },
     },
     forbidden: {
       description: "Regular user cannot delete others",
       client: api,  // overrides the admin client from the instance
-      params: { id: "user-123" },
+      pathParams: { id: "user-123" },
       expect: { status: 403 },
     },
     unauthenticated: {
       description: "Anonymous access is rejected",
       client: publicHttp,  // case-level override to public client
-      params: { id: "user-123" },
+      pathParams: { id: "user-123" },
       expect: { status: 401 },
     },
   },
@@ -408,12 +414,12 @@ export const deleteUser = userApi("delete-user", {
 
 ## Parameter schemas
 
-By default `params` and `query` accept `Record<string, string>` — simple key/value. When you need the OpenAPI spec to show the parameter's type (UUID, enum, etc.), use the `ParamValue` object form:
+By default `pathParams` and `query` accept `Record<string, string>` — simple key/value. When you need the OpenAPI spec to show the parameter's type (UUID, enum, etc.), use the `ParamValue` object form:
 
 ```typescript
 success: {
   description: "Fetches user by UUID",
-  params: {
+  pathParams: {
     // String shorthand — no schema in OpenAPI output (defaults to string)
     tenantId: "t_42",
     // Object form — schema and description flow to OpenAPI
@@ -467,7 +473,7 @@ Supported content types:
 | Content type | Body input | Notes |
 |-------------|-----------|-------|
 | `"application/json"` | plain object | Default |
-| `"multipart/form-data"` | `FormData` or `Record<string, string \| Blob \| File>` | Browser-native `FormData` or Node 20+ |
+| `"multipart/form-data"` | `FormData` or `Record<string, string \| Blob \| File>` | Browser-native `FormData` or Node 22+ |
 | `"application/x-www-form-urlencoded"` | `URLSearchParams` or plain object | |
 | `"text/plain"` / `"application/octet-stream"` | raw `string` / `Uint8Array` | Passed through |
 
@@ -560,8 +566,11 @@ Non-`x-` keys are rejected at the TypeScript level. Pick a namespace for interna
 Run `glubean contracts` to see all contracts as a human-readable report:
 
 ```bash
-glubean contracts                    # markdown outline (default)
-glubean contracts --format json      # machine-readable JSON
+glubean contracts                              # markdown outline (default)
+glubean contracts --format md-outline          # explicit markdown outline
+glubean contracts --format json                # machine-readable JSON
+glubean contracts --format openapi --title "My API"
+glubean contracts --format list-formats        # built-in and plugin formats
 ```
 
 The output groups contracts by `instanceName → feature` and lists cases with descriptions and lifecycle markers:
@@ -571,9 +580,28 @@ The output groups contracts by `instanceName → feature` and lists cases with d
 - `🔴` — critical severity
 - `ℹ️` — info severity
 
+For repeatable outputs, declare named projections in `glubean.yaml` and generate them by name:
+
+```yaml
+projections:
+  contracts:
+    public-openapi:
+      dir: .
+      format: openapi
+      title: Public API
+      output: artifacts/openapi.json
+```
+
+```bash
+glubean contracts --projection public-openapi
+glubean contracts --projection all
+```
+
+When `--projection` is used, each projection carries its own `dir`, `format`, `title`, and `output`; the direct `--dir`, `--format`, and `--title` flags are ignored.
+
 ## OpenAPI generation
 
-Generate an OpenAPI 3.1 spec from contract definitions via the MCP tool `glubean_openapi` or programmatically. The exporter:
+Generate an OpenAPI 3.1 spec from contract definitions with `glubean contracts --format openapi`, a named projection, the MCP tool `glubean_openapi`, or the SDK programmatically. The exporter:
 
 - Emits `responses[status].content[contentType]` (multiple content types per status are supported)
 - Merges examples and response headers from all cases sharing a status
@@ -602,3 +630,9 @@ Descriptions surface in:
 - AI agent context when consuming contracts
 
 Take time on them — they're the primary communication surface between code and humans.
+
+## Next
+
+- [Workflow](/sdk/contract-flow) — compose contract cases into lifecycles
+- [test() API](/sdk/test)
+- [Assertions](/sdk/test/assertions)

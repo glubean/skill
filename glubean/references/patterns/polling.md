@@ -59,7 +59,7 @@ export const exportLifecycle = workflow("export-lifecycle")
     out: (_s, res) => ({ exportId: res.body.id as string }),
   })
   .poll("wait-for-export", getExport.case("ready"), {
-    in: (s) => ({ params: { id: s.exportId } }),
+    in: (s) => ({ id: s.exportId }),
     timeout: 60000,
     every: 2000,
     until: (w) => w.when((res: { body: { status: string } }) => res.body.status).eq("ready"),

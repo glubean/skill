@@ -1,22 +1,40 @@
 # Workflow
 
-Use `workflow()` to verify business lifecycles across multiple contract cases: register then login, create then read then delete, request export then poll until ready.
+Use `workflow()` to verify business lifecycles across multiple contract cases — register then login, create then read then delete, request an export then poll until it is ready.
 
-`workflow()` is the current lifecycle API. Do not author new `contract.flow()` files.
+`workflow()` is the current lifecycle API. The old `contract.flow()` API has been **removed** — use `workflow()` instead.
 
 ## When to use
 
-- Cross-endpoint lifecycle verification
+- Cross-endpoint lifecycle verification: one case's output feeds the next
 - Data passed between contract cases
 - Bounded polling of an async contract case
 - Branching business paths that should be visible in projection
 - Reusable lifecycle fragments or data-driven workflow matrices
 
-For single-endpoint behavior, use [Contract HTTP](/sdk/contract-http). For opaque exploratory runtime checks, use [Test Shape](/sdk/test-api).
+For single-endpoint behavior, use [Contract HTTP](/sdk/contract-http). For opaque exploratory runtime checks, use [test() API](/sdk/test).
 
 ## Basic workflow
 
-A workflow composes **existing contract cases**. It does not redeclare endpoints.
+A workflow composes **existing contract cases**. It does not redeclare endpoints — you reference cases already defined in your `contract.http.with()` specs and wire them together with pure mapping functions.
+
+An `in` lens returns the case's **logical input** — the shape declared by the case's `needs` schema — not HTTP fields. The case's own function-valued action fields (`body`, `pathParams`, `query`, `headers`) map that input onto the wire. A case consumed via `in` must declare `needs`:
+
+```typescript
+// users.contract.ts — cases consumed by the workflow declare `needs`
+// and map it with function-valued action fields:
+export const getUser = userApi("get-user", {
+  endpoint: "GET /users/:id",
+  cases: {
+    success: defineHttpCase<{ id: string }>({
+      description: "Existing user returns full profile",
+      needs: z.object({ id: z.string() }),
+      pathParams: ({ id }) => ({ id }),
+      expect: { status: 200, schema: UserSchema },
+    }),
+  },
+});
+```
 
 ```typescript
 import { workflow } from "@glubean/sdk";
@@ -31,10 +49,10 @@ export const userLifecycle = workflow({
     out: (_state, res) => ({ userId: res.body.id as string }),
   })
   .call("read-user", getUser.case("success"), {
-    in: (state) => ({ params: { id: state.userId } }),
+    in: (state) => ({ id: state.userId }),
   })
   .call("delete-user", deleteUser.case("success"), {
-    in: (state) => ({ params: { id: state.userId } }),
+    in: (state) => ({ id: state.userId }),
   });
 ```
 
@@ -48,7 +66,7 @@ The trailing `.build()` call is optional. Exported workflow builders auto-build 
 | Lifecycle promise | `workflow()` | Defines how endpoint promises work together |
 | Runtime evidence | `test()` | Captures imperative checks that should not be projected |
 
-Workflows execute, but they also project. Every node gets a projection grade:
+Workflows execute, but they also **project**. Every node gets a projection grade:
 
 | Grade | Meaning |
 |---|---|
@@ -63,7 +81,7 @@ Prefer `full` or `partial` nodes for workflows that Cloud, reviewers, or agents 
 
 ### `setup()`
 
-Runs once before workflow nodes and returns initial state. Use it for lifecycle setup that belongs to the whole journey.
+Runs once before workflow nodes and returns the initial state. Use it for lifecycle setup that belongs to the whole journey.
 
 ```typescript
 export const checkout = workflow("checkout")
@@ -71,7 +89,8 @@ export const checkout = workflow("checkout")
     tenantId: ctx.vars.require("TENANT_ID"),
   }))
   .call("create-cart", createCart.case("success"), {
-    in: (s) => ({ body: { tenantId: s.tenantId } }),
+    // logical input — the case's `body: ({ tenantId }) => ...` builds the request
+    in: (s) => ({ tenantId: s.tenantId }),
     out: (s, res) => ({ ...s, cartId: res.body.id as string }),
   });
 ```
@@ -82,16 +101,21 @@ Calls an existing contract case. Use `in` to map workflow state to case input an
 
 ```typescript
 .call("pay-order", payOrder.case("success"), {
-  in: (s) => ({ params: { id: s.orderId } }),
+  in: (s) => ({ id: s.orderId }),
   out: (s, res) => ({ ...s, paymentId: res.body.paymentId as string }),
 })
 ```
 
-`in` and `out` must be pure synchronous lenses. Do not do I/O or return a Promise from them. Put arbitrary async work in `action()`.
+`in` returns the case's `needs`-shaped logical input (see
+[Basic workflow](#basic-workflow)). `in` and `out` must be pure synchronous
+mapping functions — field lookup and repacking only. Do not do I/O or return a
+Promise from them. Put arbitrary async work in `action()`.
 
 ### `compute()`
 
-Pure synchronous state transform. Use it for reshaping, derived fields, or values a lens should not build inline.
+Pure synchronous state transform. Use it for reshaping, derived fields, or
+values that would make an `in` / `out` mapping hard to read, such as template
+literals, `.map()`, or method calls.
 
 ```typescript
 .compute("auth-header", (s) => ({
@@ -141,7 +165,10 @@ Use the callback form when the assertion is necessarily imperative. Add a projec
 .check(
   "discount-applied",
   async (ctx, s) => {
-    ctx.expect(s.discount).toBe("SUMMER25", "Checkout applies the selected promo code");
+    ctx.assert(s.discount === "SUMMER25", "Checkout applies the selected promo code", {
+      actual: s.discount,
+      expected: "SUMMER25",
+    });
   },
   { project: { asserts: "selected promo code is applied to checkout total" } },
 )
@@ -149,10 +176,10 @@ Use the callback form when the assertion is necessarily imperative. Add a projec
 
 ### `branch()`
 
-Two-way branch. Declarative `when` projects as `full`; runtime `whenRuntime` is opaque and must include a message.
+Two-way branch. A declarative `when` projects as `full`; a runtime `whenRuntime` is opaque and must include a message.
 
 ```typescript
-.branch("route-inventory", {
+.branch("inventory-path", {
   when: (w) => w.when((s: { inStock: boolean }) => s.inStock).eq(true),
   then: (b) => b.call("reserve", reserveItem.case("success")),
   else: (b) => b.call("backorder", createBackorder.case("success")),
@@ -161,7 +188,10 @@ Two-way branch. Declarative `when` projects as `full`; runtime `whenRuntime` is 
 
 ### `switch()` and `route()`
 
-Use `switch()` when cases converge and the workflow continues. Use `route()` when each path owns the rest of the workflow and no trunk continues.
+Use `switch()` when the cases converge and the workflow continues. Use `route()` when each path owns the rest of the workflow and no trunk continues.
+
+`route()` here names a terminal branch in the builder API. It is not an HTTP
+route; the durable product artifact is still the workflow.
 
 ```typescript
 .switch("fulfillment-method", {
@@ -174,13 +204,30 @@ Use `switch()` when cases converge and the workflow continues. Use `route()` whe
 })
 ```
 
+For a terminal tree, use `route()`. A `default` branch is required, and only
+`.teardown()` or `.build()` may follow it:
+
+```typescript
+.route("fulfillment-terminal", {
+  on: (s: { method: string }) => s.method,
+  cases: [
+    { value: "ship", then: (b) => b.call("ship", shipOrder.case("success")) },
+    { value: "pickup", then: (b) => b.call("pickup", createPickup.case("success")) },
+  ],
+  default: (b) => b.check("unsupported-method", async (ctx) => ctx.fail("Unsupported fulfillment method")),
+})
+```
+
 ### `poll()`
 
-Use `poll()` to repeat a contract case until a declarative or runtime exit predicate holds. Bounds are required: total timeout and/or max attempts with per-attempt budget.
+Use `poll()` to repeat a contract case until a declarative or runtime exit
+predicate holds. Bounds are required: every poll must have a total stop
+condition (`timeout` or `maxAttempts`) and a finite per-attempt budget
+(`timeout` can serve as both; otherwise set `perAttemptTimeout`).
 
 ```typescript
 .poll("wait-for-export", getExport.case("ready"), {
-  in: (s) => ({ params: { id: s.exportId } }),
+  in: (s) => ({ id: s.exportId }),
   until: (w) => w.when((res: { body: { state: string } }) => res.body.state).eq("ready"),
   timeout: 60_000,
   every: 2_000,
@@ -206,7 +253,7 @@ Use `pollAction()` only when the repeated probe is not modeled as a contract cas
 
 ### `use()` and `group()`
 
-Reusable fragments are plain functions over the builder:
+Reusable fragments are plain functions over the builder. Use `.use()` to apply a fragment and `.group()` to visually group nodes in reports.
 
 ```typescript
 import type { WorkflowBuilder } from "@glubean/sdk";
@@ -220,14 +267,16 @@ export const profileJourney = workflow("profile-journey")
   .use(withLogin)
   .group("profile", (b) => b
     .call("read-profile", getProfile.case("authorized"), {
-      in: (s) => ({ headers: { Authorization: `Bearer ${s.token}` } }),
+      // the case declares needs<{ token }> and maps it:
+      // headers: ({ token }) => ({ Authorization: `Bearer ${token}` })
+      in: (s) => ({ token: s.token }),
     })
   );
 ```
 
 ## Data-driven workflows
 
-Use `workflow.each()` for deterministic workflow matrices. There is no `workflow.pick()`.
+Use `workflow.each()` for deterministic workflow matrices.
 
 ```typescript
 export const checkoutByRegion = workflow.each([
@@ -238,7 +287,7 @@ export const checkoutByRegion = workflow.each([
   (wf, row) => wf
     .setup(async () => ({ region: row.region, currency: row.currency }))
     .call("quote", quote.case("success"), {
-      in: (s) => ({ query: { region: s.region } }),
+      in: (s) => ({ region: s.region }),
     }),
 );
 ```
@@ -247,17 +296,23 @@ Every row must project the same workflow structure. Row data should enter throug
 
 ## Setup, teardown, and cleanup
 
-Use `workflow().setup()` for journey-level initial state and `workflow().teardown()` for journey-level cleanup. Contract cases stay pure; they do not own setup/teardown.
+Use `workflow().setup()` for journey-level initial state and `workflow().teardown()` for journey-level cleanup. Contract cases stay pure — they do not own setup/teardown.
 
 ```typescript
+import { configure, workflow } from "@glubean/sdk";
+
+const { http: api } = configure({
+  http: { prefixUrl: "{{BASE_URL}}" },
+});
+
 export const orderLifecycle = workflow("order-lifecycle")
   .setup(async (ctx) => ({ tenantId: ctx.vars.require("TENANT_ID") }))
   .call("create-order", createOrder.case("success"), {
-    in: (s) => ({ body: { tenantId: s.tenantId } }),
+    in: (s) => ({ tenantId: s.tenantId }),
     out: (s, res) => ({ ...s, orderId: res.body.id as string }),
   })
   .teardown(async (ctx, s) => {
-    await ctx.http.delete(`/orders/${s.orderId}`);
+    await api.delete(`orders/${s.orderId}`);
   });
 ```
 
@@ -278,3 +333,9 @@ Good `test()` candidates:
 - browser-heavy automation
 - one-off diagnostics
 - complex imperative checks that would become opaque workflow nodes anyway
+
+## Next
+
+- [Contract HTTP](/sdk/contract-http)
+- [test() API](/sdk/test)
+- [Data-Driven](/sdk/test/data-driven)

@@ -111,12 +111,12 @@ export const getUser = userApi("get-user", {
   cases: {
     success: {
       description: "Returns user with full profile.",
-      params: { id: "1" },
+      pathParams: { id: "1" },
       expect: { status: 200, schema: UserSchema },
     },
     notFound: {
       description: "Non-existent user returns 404.",
-      params: { id: "nonexistent" },
+      pathParams: { id: "nonexistent" },
       expect: { status: 404 },
     },
   },
