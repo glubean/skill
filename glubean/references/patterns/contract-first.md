@@ -149,8 +149,8 @@ import { z } from "zod/v4";
 const UserSchema = z.object({
   id: z.string(),
   name: z.string(),
-  email: z.string().email(),
-  createdAt: z.string().datetime(),
+  email: z.email(),
+  createdAt: z.iso.datetime(),
 });
 
 const userApi   = contract.http.with("user",   { client: api, security: "bearer" });
@@ -203,7 +203,7 @@ import { z } from "zod/v4";
 const userApi = contract.http.with("user", { client: api, security: "bearer" });
 
 const ProfileSchema = z.object({
-  id: z.string(), name: z.string(), email: z.string().email(),
+  id: z.string(), name: z.string(), email: z.email(),
 });
 
 // Case bound at its own const site — the <Needs> generic is type-locked
@@ -272,7 +272,7 @@ success: {
     schema: UserSchema,
     headers: z.object({
       "content-type": z.string().regex(/^application\/json/),
-      "x-request-id": z.string().uuid(),
+      "x-request-id": z.uuid(),
       "set-cookie": z.array(z.string()).optional(),  // multi-value
     }),
   },
@@ -342,7 +342,7 @@ success: {
     // Object form — schema, description, required, deprecated flow to OpenAPI
     id: {
       value: "550e8400-e29b-41d4-a716-446655440000",
-      schema: z.string().uuid(),
+      schema: z.uuid(),
       description: "User unique identifier",
     },
   },

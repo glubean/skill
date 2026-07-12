@@ -29,7 +29,7 @@ import { z } from "zod";
 export const ProjectSchema = z.object({
   id: z.string(),
   name: z.string(),
-  createdAt: z.string().datetime(),
+  createdAt: z.iso.datetime(),
   team: z.object({
     id: z.string(),
     name: z.string(),

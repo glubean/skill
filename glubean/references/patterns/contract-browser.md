@@ -56,7 +56,7 @@ export const loginJourney = dashboardUI("auth.login.journey", {
   cases: {
     happyPath: defineBrowserCase<{ email: string }>({   // defineBrowserCase<Input> types action(input)
       description: "valid creds land on the dashboard and trigger the backend sign-in",
-      needs: z.object({ email: z.string().email() }),
+      needs: z.object({ email: z.email() }),
       steps: [
         { id: "open",   intent: "open /login, wait for the form",
           action: async (page) => { await page.goto("/login", { waitUntil: "domcontentloaded" }); } },

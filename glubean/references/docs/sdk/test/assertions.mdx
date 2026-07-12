@@ -83,7 +83,7 @@ import { z } from "zod";
 const UserSchema = z.object({
   id: z.number(),
   name: z.string(),
-  email: z.string().email(),
+  email: z.email(),
 });
 
 ctx.validate(responseBody, UserSchema, "user response");
@@ -103,7 +103,7 @@ Your header schema should therefore use lowercase keys:
 ```typescript
 headers: z.object({
   "content-type": z.string().regex(/^application\/json/),
-  "x-request-id": z.string().uuid(),
+  "x-request-id": z.uuid(),
   "set-cookie": z.array(z.string()).optional(),
 }),
 ```

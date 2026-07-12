@@ -28,8 +28,8 @@ const publicApi = contract.http.with("public", {
 
 const UserSchema = z.object({
   id: z.string(),
-  email: z.string().email(),
-  createdAt: z.string().datetime(),
+  email: z.email(),
+  createdAt: z.iso.datetime(),
 });
 
 // @contract
@@ -147,8 +147,8 @@ Use `expect.schema` with a Zod schema to validate response body shape:
 ```typescript
 const UserSchema = z.object({
   id: z.string(),
-  email: z.string().email(),
-  createdAt: z.string().datetime(),
+  email: z.email(),
+  createdAt: z.iso.datetime(),
 });
 
 // @contract
@@ -176,7 +176,7 @@ success: {
     schema: UserSchema,
     headers: z.object({
       "content-type": z.string().regex(/^application\/json/),
-      "x-request-id": z.string().uuid(),
+      "x-request-id": z.uuid(),
       "set-cookie": z.array(z.string()).optional(),
     }),
   },
@@ -269,7 +269,7 @@ Use `given` for semantic preconditions and `runnability` for execution gates:
 const duplicateEmail = defineHttpCase<{ email: string }>({
   description: "Already registered email is rejected",
   given: "a user with this email already exists",
-  needs: z.object({ email: z.string().email() }),
+  needs: z.object({ email: z.email() }),
   body: ({ email }) => ({ email, password: "secure123" }),
   expect: { status: 409, schema: ErrorSchema },
   runnability: { requireAttachment: true },
@@ -424,7 +424,7 @@ success: {
     // Object form — schema and description flow to OpenAPI
     id: {
       value: "550e8400-e29b-41d4-a716-446655440000",
-      schema: z.string().uuid(),
+      schema: z.uuid(),
       description: "User unique identifier",
     },
   },

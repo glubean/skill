@@ -44,6 +44,7 @@ Quick lookup for AI agents. Read one mode guide first, then only the references 
 | [patterns/errors.md](patterns/errors.md) | Negative-path coverage |
 | [patterns/repair.md](patterns/repair.md) | Structured failure repair without weakening assertions |
 | [patterns/schema.md](patterns/schema.md) | Zod schema validation |
+| [patterns/type-safety.md](patterns/type-safety.md) | Typecheck + eslint `no-deprecated` gates; Zod 4 forms; async `verify`; retrofit onto any project |
 | [patterns/polling.md](patterns/polling.md) | Async jobs and eventual consistency |
 | [patterns/webhook.md](patterns/webhook.md) | Webhook delivery testing: tunnel, verify, cleanup |
 | [patterns/metrics.md](patterns/metrics.md) | Custom metrics and performance tracking |

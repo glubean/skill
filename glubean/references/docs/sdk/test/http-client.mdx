@@ -112,7 +112,7 @@ Pass `schema` on any call to validate request and response payloads against Zod 
 ```typescript
 import { z } from "zod";
 
-const BodySchema = z.object({ name: z.string(), email: z.string().email() });
+const BodySchema = z.object({ name: z.string(), email: z.email() });
 const ResponseSchema = z.object({ id: z.string(), createdAt: z.string() });
 
 await api.post("users", {

@@ -76,9 +76,11 @@ Then pick a mode based on intent and project structure.
 - If the user shifts intent mid-task (simple ↔ contract-first), re-route here.
 - Prefer stable `package.json` scripts before wiring CI providers.
 - When stable coverage lives in `tests/` or `contracts/`, point the user to CI next.
+- Ensure the project has `typecheck` + `lint` gates and run both before "done" (SKILL rule 29). A green `glubean run` alone misses type errors and deprecated APIs — retrofit the gates if missing. See [patterns/type-safety.md](patterns/type-safety.md).
 
 ## Deep refs
 
 - Promotion (simple mode only): [patterns/promotion.md](patterns/promotion.md)
+- Type safety + deprecation gates: [patterns/type-safety.md](patterns/type-safety.md)
 - CI: [ci-workflow.md](ci-workflow.md)
 - MCP: [mcp.md](mcp.md)
