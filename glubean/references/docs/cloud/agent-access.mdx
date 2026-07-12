@@ -1,5 +1,9 @@
 # Use Glubean Cloud from your AI agent
 
+This page is for an external or IDE agent that needs read-only Cloud failure
+data. It is separate from the built-in [Glubean webapp Agent](/cloud/agent),
+which explains the current webapp page directly.
+
 Glubean exposes a focused failure-analysis endpoint so any AI agent can pull
 the data it needs to triage a run — without parsing hundreds of trace events
 to find a handful of real failures.
@@ -72,7 +76,7 @@ doesn't have to thread event IDs back to test IDs by hand.
 
 ## Recommended agent token setup
 
-Create a scope-minimal token per agent. Dashboard → Settings → Tokens → new
+Create a scope-minimal token per agent. Cloud webapp → **Tokens** → new
 **scoped** token:
 
 - **Scope**: `runs:read` only (no write, no anything else)
@@ -84,6 +88,11 @@ a "master key". A scoped `runs:read` token can read runs but nothing else, even
 though it's org-bound.
 
 ## Example prompts
+
+When your agent runtime supports secret storage or environment variables, use
+that instead of pasting the token into chat. If you do paste a token, use a
+short-lived scoped token with `runs:read` only and revoke it after the
+investigation.
 
 ```text
 Here's a Glubean run: clr_GEb9bPvhE4nL
@@ -99,22 +108,6 @@ Failure analysis for run {runId}:
 - for each failure, read reason.kind / reason.message and lastFewEvents
 - group by reason.kind to spot patterns (mostly assertions? all the same exception?)
 - propose 1-2 likely root causes per group, citing the message + location
-```
-
-## Skill behavior
-
-The Glubean skill routes run-ID diagnosis to the Cloud diagnosis pattern:
-
-1. Extract the run ID from the pasted ID or Cloud URL.
-2. Use a read-only `glb_` token (scoped to `runs:read`).
-3. Fetch `/open/v1/runs/{runId}/failures` when the agent environment can call HTTP APIs with auth headers.
-4. Fall back to run/event APIs when the focused endpoint is not available through the current tool surface.
-5. Group failures by cause, cite the evidence, and propose the next action without dumping full event streams or token values.
-
-This makes the user-facing flow simple:
-
-```text
-Paste run ID + read-only token -> agent fetches focused failures -> agent explains root causes
 ```
 
 ## What this endpoint is not (yet)

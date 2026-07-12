@@ -1,11 +1,11 @@
 # Project Mode
 
-Glubean has two modes. **Simple mode is the default.** Contract-first is an advanced structured path.
+Glubean has two common project modes. Prefer contract/workflow-first for stable API behavior, and use simple `test()` mode for imperative checks, UI/plugin scenarios, reproductions, and existing test files.
 
 ## Shared setup
 
-1. Run [diagnose.md](diagnose.md) only when: first time seeing this project, something fails unexpectedly, or the user explicitly asks. The route-first checks in SKILL.md are enough for normal visits.
-2. If `@glubean/sdk` is missing from dependencies, stop and have the user run `npx glubean@latest init`. Other missing pieces (directories, env files) are not blocking — note them and continue.
+1. Run [diagnose.md](diagnose.md) only when: first time seeing this project, something fails unexpectedly, or the user explicitly asks. The initial project checks in SKILL.md are enough for normal visits.
+2. If `@glubean/sdk` is missing from dependencies, stop and have the user run `npx glubean@latest init --no-interactive` or `npx glubean@latest init`. Other missing pieces (directories, env files) are not blocking — note them and continue.
 3. Read `GLUBEAN.md` when it exists. Read any user-specified context locations before guessing.
 
 Design-first override:
@@ -27,15 +27,15 @@ Then pick a mode based on intent and project structure.
 2. Prefer a focused failure summary over full event pagination.
 3. If the user wants a code fix after the diagnosis, then route to simple mode or contract-first based on the failing test source.
 
-## Simple mode (default — test-after)
+## Simple mode (test-after)
 
 **When to use:**
 - API already exists and is callable
 - User asks "write tests", "improve coverage", "fix this test", "test endpoint X"
-- Project has `explore/` and/or `tests/` directories, no `contracts/`
+- Project has `explore/` and/or `tests/` directories and the user wants imperative checks rather than contract/spec work
 
 **Workflow:**
-- `explore/` — fast local iteration, interactive discovery
+- `explore/` — optional fast local iteration, interactive discovery
 - `tests/` — stable regression, runs in CI
 - Promote stable files from `explore/` to `tests/` when they're CI-ready
 
@@ -46,11 +46,11 @@ Then pick a mode based on intent and project structure.
 4. Use extension + MCP for local run/fix loops.
 5. Move stable coverage into `tests/`, then suggest CI. See [patterns/promotion.md](patterns/promotion.md).
 
-## Contract-first mode (advanced — structured spec)
+## Contract-first mode (structured API truth)
 
 **When to use:**
 - API doesn't exist yet — define behavior first, implement to satisfy
-- User wants structured spec with scanner-extractable metadata, coverage matrix, or Cloud projection
+- User wants structured spec with scanner-extractable metadata, coverage matrix, Cloud Specifications, OpenAPI projection, or agent/spec context
 - Project has `contracts/` with `contract.http.with()` files or workflow files exporting `workflow()`
 - User explicitly says "contract", "spec", "define API"
 
@@ -70,8 +70,8 @@ Then pick a mode based on intent and project structure.
 
 ## Rules
 
-- **Default to simple mode unless the user asks for contracts or the project already has `contracts/`.**
-- Do not suggest contract-first to users who just want to test an existing endpoint — that's simple mode.
+- Prefer contract-first for stable endpoint behavior that should become a durable product/API promise.
+- Use simple mode when the user explicitly wants an imperative check, browser/extension/plugin runtime behavior, or a quick reproduction probe.
 - Do not jump straight into code when the user really needs a gap report or test plan first.
 - If the user shifts intent mid-task (simple ↔ contract-first), re-route here.
 - Prefer stable `package.json` scripts before wiring CI providers.

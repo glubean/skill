@@ -5,7 +5,8 @@ Quick reference for `@glubean/sdk` and `@glubean/browser`. For full type details
 ## Imports
 
 ```typescript
-import { test, workflow, contract, loadScenario, loadRunner, feeder, configure, defineHttpCase, inboundCase, definePlugin, defineSession, fromDir, fromCsv, fromJson, fromYaml, fromJsonl } from "@glubean/sdk";
+import { test, workflow, contract, configure, defineHttpCase, inboundCase, definePlugin, defineSession, fromDir, fromCsv, fromJson, fromYaml, fromJsonl } from "@glubean/sdk";
+import { loadScenario, loadRunner, feeder } from "@glubean/sdk/load";  // load APIs are a subpath
 import { browser } from "@glubean/browser";
 import type { InstrumentedPage } from "@glubean/browser";
 ```
@@ -163,7 +164,11 @@ ctx.setTimeout(ms)                    // Override timeout
 
 ## HTTP Client
 
-From `configure()` or `ctx.http`. Auto-traces requests.
+From `configure()` or `ctx.http`. Auto-traces requests. In real user projects,
+prefer a configured client exported from a surface module so base URL, auth,
+timeouts, and secrets stay centralized. Use `ctx.http` directly for scratch
+probes, low-level fixtures/session/bootstrap glue, and load scenario steps
+where the runner context is the intended execution surface.
 
 ```typescript
 http.get(url, options?).json<T>()
@@ -385,12 +390,12 @@ sets concurrency, duration, and thresholds. Load steps get a **LoadContext**
 the full TestContext (no `ctx.metric` / `validate` / `trace` in load).
 
 ```typescript
-import { loadScenario, loadRunner, feeder, http } from "@glubean/sdk";
+import { loadScenario, loadRunner, feeder } from "@glubean/sdk/load";
 
 const shop = loadScenario<{ q: string }>("shop")
   .step("browse", async (ctx) => {
-    const res = await http.get("load/catalog", { searchParams: { q: ctx.input.q } });
-    ctx.expect(res.status).toBe(200);
+    const res = await ctx.http.get("load/catalog", { searchParams: { q: ctx.input.q } });
+    ctx.expect(res).toHaveStatus(200);
   });
 
 export const shopLoad = loadRunner("shop-load", {
@@ -662,7 +667,7 @@ await page.expectHidden(".loading");
 
 // DOM queries
 const text = await page.textContent("#el");
-const html = await page.innerHTML("#el");
+const visibleText = await page.innerText("#el");
 const value = await page.inputValue("#input");
 const visible = await page.isVisible("#el");
 
@@ -717,7 +722,7 @@ workflow("user-lifecycle")
   .call("delete-user", deleteUser.case("success"), { in: (s) => ({ params: { id: s.userId } }) });
 ```
 
-Full reference in [docs/sdk/contract-flow.mdx](docs/sdk/contract-flow.mdx).
+Full reference in [docs/sdk/workflow.mdx](docs/sdk/workflow.mdx).
 
 ### `defineHttpCase<Needs>(spec)` / `defineGrpcCase<Needs>(spec)` / `defineGraphqlCase<Needs>(spec)` — case at its own const site
 

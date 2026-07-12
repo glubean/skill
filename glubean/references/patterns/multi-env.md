@@ -57,7 +57,7 @@ BASE_URL=${CI_API_BASE_URL}
 API_KEY=${CI_API_KEY}
 ```
 
-Lookup order: same-pair values first (`.env` + `.env.secrets` are merged before expansion, so `.env.secrets` can reference a key defined in `.env` and vice versa), then `process.env`, then empty string.
+Lookup order: values from the active `.env` and matching `.env.secrets` are merged, secrets override public vars on key collision, and then one expansion pass resolves `${NAME}` from the merged pair and `process.env`. In practice, `.env.secrets` can reference keys from `.env`; do not make `.env` depend on values that exist only in `.env.secrets`.
 
 ```
 # .env

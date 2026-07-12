@@ -102,7 +102,7 @@ Example output structure:
 ### audit ............... ⏸ 0/2 (deferred: admin credentials)
 ```
 
-OpenAPI generation via `glubean_openapi` produces per-instance specs, each with its own `securitySchemes` derived from instance security declarations.
+OpenAPI generation via `glubean_openapi` produces one OpenAPI document. Instance names are preserved in grouping/metadata and are used to disambiguate generated `securitySchemes` names when instances have different auth declarations.
 
 ## Agent behavior
 
@@ -137,7 +137,7 @@ Generates an OpenAPI 3.1 spec from contract definitions. Only processes `protoco
 - `securitySchemes` derived from instance security declarations
 - HTTP status codes read from `protocolExpect.status`
 - `oneOf` discriminator from `z.discriminatedUnion()` schemas
-- Per-instance spec generation when contracts use `.with()`
+- Instance-aware `securitySchemes` naming when contracts use `.with()`
 - Can generate a spec without running tests — useful for documentation and client codegen
 
 **OpenAPI field coverage (Phase 1 + Phase 2):**

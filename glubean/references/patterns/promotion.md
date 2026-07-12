@@ -64,16 +64,16 @@ Use this checklist before calling the file "ready for `tests/`":
 
 ```typescript
 // Fine in explore/, too weak for tests/
-ctx.expect(res.status).toBe(200);
+ctx.expect(res).toHaveStatus(200);
 ctx.expect(body.id).toBeDefined();
 ```
 
 Prefer:
 
 ```typescript
-ctx.expect(res.status).toBe(200);
+ctx.expect(res).toHaveStatus(200);
 ctx.expect(body.role).toBe("admin");
-validate(body, UserSchema);
+ctx.validate(body, UserSchema, "user response");
 ```
 
 ### 2. Keeping interactive auth in `tests/`
@@ -91,13 +91,14 @@ If the explore/ file is testing a well-defined API endpoint with clear cases, co
 - Structured case model with required descriptions
 - Automatic schema validation
 - Scanner-extractable metadata for projection/coverage
-- Setup/teardown per case
+- Runtime setup/cleanup via `contract.bootstrap()`, `workflow()`, or raw
+  `test()` when the behavior needs it
 
 ```typescript
 // Instead of promoting this explore/ test to tests/:
 export const getUser = test("get-user", async (ctx) => {
   const res = await api.get("users/1");
-  ctx.expect(res.status).toBe(200);
+  ctx.expect(res).toHaveStatus(200);
   const body = await res.json();
   ctx.validate(body, UserSchema);
 });

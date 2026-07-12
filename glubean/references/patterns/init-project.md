@@ -15,22 +15,25 @@ The goal is:
 
 ## CLI-first rule
 
-Never manually create project structure files (`package.json`, `.env`, `.env.secrets`, `.gitignore`, `config/`, etc.). Always prompt the user to run the CLI themselves. The CLI generates correct defaults, dependencies, and scaffolding that manual creation would miss.
+Never manually create project structure files (`package.json`, `.env`, `.env.secrets`, `.gitignore`, `glubean.yaml`, `GLUBEAN.md`, etc.). Use the CLI scaffold. The CLI generates correct defaults, dependencies, and scaffolding that manual creation would miss.
 
 ## 1. Initialize the project
 
 Prerequisites:
 
-- Node.js 20+
+- Node.js 22+
 - a writable working directory
 
-Prompt the user to run:
+Recommended commands:
 
 ```bash
-npx glubean@latest init
+npx glubean@latest init --no-interactive                 # runnable default: tests + contracts
+npx glubean@latest init --no-interactive --base-url <url> # same, with target API base URL
+npx glubean@latest init                                  # interactive prompt
+npx glubean@latest init --contract-first                 # contract-first scaffold
 ```
 
-The wizard asks **one question**:
+Current default init creates a runnable project with `tests/`, `contracts/`, `glubean.yaml`, `GLUBEAN.md`, `.env`, `.env.secrets`, `.gitignore`, and package scripts. It does not create `explore/` by default; add an `explore/` lane later only when the user needs drafts or reproductions.
 
 ```
 What's your API base URL for your default test environment? [https://dummyjson.com]
@@ -53,7 +56,7 @@ contracts/users.contract.ts  # example contract (replace with real endpoints)
 
 The CLI handles everything including `npm install`. Additional directories (`explore/`, `data/`, `types/`, `schemas/`, `config/`) are created by the skill on demand as the project grows.
 
-Do not run `npx glubean@latest init` on behalf of the user — it is an interactive wizard that requires their input.
+Do not run the interactive `npx glubean@latest init` on behalf of the user. It requires their input. A non-interactive init is acceptable when the user has already approved the target directory and base URL.
 
 For contract-first teams who want a deeper contract scaffold: `npx glubean@latest init --contract-first`.
 
@@ -106,7 +109,7 @@ If MCP cannot be configured at all, CLI is the fallback.
 
 ## 4. Run the example test
 
-`glubean init` generates one example test pointing at a public API (no credentials needed). Run it immediately to verify the setup works end-to-end.
+`glubean init --no-interactive` creates generated checks in `tests/` and `contracts/`. Run them immediately to verify the setup works.
 
 Preferred:
 
@@ -115,7 +118,7 @@ Preferred:
 Fallback:
 
 ```bash
-npm test
+npx glubean@latest run --profile local --verbose
 ```
 
 Once it passes, the scaffold is confirmed working. The example tests exist only to verify setup — replace them with tests against the real target API.
@@ -126,7 +129,9 @@ Once it passes, the scaffold is confirmed working. The example tests exist only 
 2. Put any credentials in `.env.secrets`
 3. Write the first real test — in `tests/` for permanent regressions, or `explore/` for fast local iteration (the skill creates `explore/` on demand)
 
-The skill creates `config/api.ts` (shared HTTP client), `types/`, `schemas/`, and `data/` on demand as the project grows — no need to create them upfront.
+1. Set `BASE_URL` and other public vars in `.env`
+2. Put credentials in `.env.secrets`
+3. Prefer the first real API promise in `contracts/` with `contract.http.with()`; use `tests/` for imperative checks that contracts/workflows do not express cleanly.
 
 If the project needs GraphQL or gRPC support, create `glubean.setup.ts` at the project root to install the plugin manifest. See [plugins.md](plugins.md).
 
@@ -136,9 +141,9 @@ Once the first real test works, explicitly move the user into the normal project
 
 1. Add `context/` with an OpenAPI spec or concise endpoint docs. If they have one large spec, suggest `glubean spec split`.
 2. Add business rules and `view ../...` pointers to `GLUBEAN.md` so future test generation has product context.
-3. Keep iterating in `explore/` while the API is still being learned.
-4. When a flow is stable, promote it into `tests/`. See [promotion.md](promotion.md).
-5. Once stable coverage lives in `tests/`, suggest CI. See [../ci-workflow.md](../ci-workflow.md).
+3. Add an optional `explore/` lane only for drafts, reproductions, or interactive probes.
+4. When an explore probe becomes stable, either move it into `tests/` or convert well-defined endpoint behavior into `contracts/`. See [promotion.md](promotion.md).
+5. Once stable coverage exists, suggest CI. See [../ci-workflow.md](../ci-workflow.md).
 
 ## Optional next steps
 
