@@ -203,7 +203,7 @@ export const { ai } = configure({
 });
 ```
 
-> Use `defineClientFactory` for per-file clients. `definePlugin` is reserved for plugin manifests (global matchers / protocols) installed via `installPlugin` in `glubean.setup.ts` — see [plugins/index.mdx](../docs/sdk/plugins/index.mdx).
+> Use `defineClientFactory` for per-file clients. `definePlugin` is reserved for plugin manifests (global matchers / protocols) installed via `installPlugin` in `glubean.setup.ts` — see [docs: sdk/plugins](../docs-index.md).
 
 ## Anti-patterns
 

@@ -15,10 +15,10 @@ Suggest CI when one or more of these are true:
 
 Read these before making CI changes:
 
-- [docs/getting-started/ci.mdx](docs/getting-started/ci.mdx)
-- [docs/cli/reference.mdx](docs/cli/reference.mdx)
-- [docs/cli/recipes.mdx](docs/cli/recipes.mdx)
-- [docs/getting-started/upload-to-cloud.mdx](docs/getting-started/upload-to-cloud.mdx) if the user also wants Cloud results
+- [docs: getting-started/ci](docs-index.md)
+- [docs: cli/reference](docs-index.md)
+- [docs: cli/recipes](docs-index.md)
+- [docs: getting-started/upload-to-cloud](docs-index.md) if the user also wants Cloud results
 
 ## Default CI command
 

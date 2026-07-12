@@ -148,7 +148,7 @@ Sync is **project-scoped**, not target-scoped. It publishes `test()`,
 `contract.http.with()`, `contract.browser.with()`, plugin-backed contracts,
 `workflow()`, and OpenAPI-shaped projections for Specifications and agent/spec
 context. It does not upload run evidence. Current Cloud code authorizes these
-writes with `runs:write`; see the token note in [docs/cloud/tokens.mdx](docs/cloud/tokens.mdx).
+writes with `runs:write`; see the token note in [docs: cloud/tokens](docs-index.md).
 
 ---
 

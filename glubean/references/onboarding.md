@@ -26,4 +26,4 @@ Deep refs:
 
 - Setup details: [patterns/init-project.md](patterns/init-project.md)
 - MCP details: [mcp.md](mcp.md)
-- Extension quick start: [docs/extension/quick-start.mdx](docs/extension/quick-start.mdx)
+- Extension quick start: [docs: extension/quick-start](docs-index.md)

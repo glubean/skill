@@ -722,7 +722,7 @@ workflow("user-lifecycle")
   .call("delete-user", deleteUser.case("success"), { in: (s) => ({ params: { id: s.userId } }) });
 ```
 
-Full reference in [docs/sdk/workflow.mdx](docs/sdk/workflow.mdx).
+Full reference in [docs: sdk/workflow](docs-index.md).
 
 ### `defineHttpCase<Needs>(spec)` / `defineGrpcCase<Needs>(spec)` / `defineGraphqlCase<Needs>(spec)` — case at its own const site
 
