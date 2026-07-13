@@ -5,16 +5,28 @@ source of truth is the public repo **`github.com/glubean/docs`** (rendered at
 <https://docs.glubean.com>). Agents are always online, so pull the current docs
 on demand and read them locally.
 
-## Pull once per session (then read local)
+## Pull on demand, refresh when stale
 
 ```bash
-gh repo clone glubean/docs /tmp/glubean-docs -- --depth 1
-# or: gh api repos/glubean/docs/tarball | tar -xz -C /tmp/glubean-docs --strip-components=1
+# Public repo — fetch over HTTPS (no auth, no SSH key needed). Do NOT use
+# `gh repo clone`: it follows gh's git_protocol config, which is usually SSH
+# and fails on machines without a registered key.
+#
+# /tmp persists across sessions, so "directory exists" is NOT freshness — a
+# stale clone from a prior session would silently serve outdated docs. Refresh
+# if missing or older than 60 min; otherwise reuse this session's copy.
+if [ ! -d /tmp/glubean-docs ] || find /tmp/glubean-docs -maxdepth 0 -mmin +60 | grep -q .; then
+  rm -rf /tmp/glubean-docs
+  git clone --depth 1 https://github.com/glubean/docs.git /tmp/glubean-docs
+fi
+# or (no git needed): rm -rf /tmp/glubean-docs && mkdir -p /tmp/glubean-docs && gh api repos/glubean/docs/tarball | tar -xz -C /tmp/glubean-docs --strip-components=1
 ```
 
-Docs live under `/tmp/glubean-docs/content/<path>.mdx`. **Clone once and reuse it
-for the whole session** — don't re-pull per question. If `/tmp/glubean-docs`
-already exists this session, read it directly.
+Docs live under `/tmp/glubean-docs/content/<path>.mdx`. The guard above clones
+once, then reuses the local tree for the rest of the session (a depth-1 clone is
+sub-second) — read it directly on later questions. A copy older than 60 min is
+treated as stale and re-pulled, so a new session never reads docs a prior session
+left behind.
 
 Below, every doc reference is a `content/…` path in that pulled tree.
 
