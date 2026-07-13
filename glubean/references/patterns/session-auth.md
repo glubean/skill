@@ -413,6 +413,6 @@ MCP-triggered runs (agent tool calls) and CI are both headless. They always get 
 
 - **Do not** use `NODE_ENV !== "production"` to gate the test-login endpoint — it locks out production and is not a reliable boundary. Use a secret header.
 - **Do not** put all auth-dependent contracts in `explore/` — that defeats contract-first. Use session auth so they run in CI via bypass.
-- **Do not** mock your own backend to avoid the auth problem — dev-bypass runs your real code. See [contract-case-runtime proposal](../../../internal/40-discovery/proposals/contract-case-runtime.md) for why.
+- **Do not** mock your own backend to avoid the auth problem — dev-bypass runs your real code path end to end; a mock verifies nothing about the deployed behavior.
 - **Do not** use `requires: "browser"` on `/me`, `/projects`, or other business contracts just because the project uses OAuth — those contracts need *any* authenticated token, not specifically a Google token. Session bypass handles this.
 - **Do not** hard-code the choice of bypass vs real auth in session.ts without `ctx.interactive` — this would make local runs unexpectedly interactive when the user just wants a quick headless check.

@@ -14,7 +14,8 @@ Preferred order:
 3. Configure MCP with `npx glubean@latest config mcp`. If that is unavailable, use the MCP config block in [mcp.md](mcp.md) for the user's editor/client.
 4. If the user wants their own repo, decide whether this should be a separate verification project. For a known target API/base URL, use `npx glubean@latest init --no-interactive --base-url <url>`; for a user-driven prompt, have them run `npx glubean@latest init` interactively. Use `--contract-first` when they explicitly want a contract-first scaffold.
 5. If the user is migrating from existing assets (Postman, Apifox, OpenAPI, `.http`, cURL, legacy tests), run init first, then follow [patterns/migration.md](patterns/migration.md).
-6. Once a repo exists, switch to [project-mode.md](project-mode.md).
+6. Once the first local run is green, offer the Cloud step (token + `--upload`) — see [cloud-onboarding.md](cloud-onboarding.md). Don't leave the user local-only by default.
+7. Once a repo exists, switch to [project-mode.md](project-mode.md).
 
 Rules:
 
@@ -26,4 +27,6 @@ Deep refs:
 
 - Setup details: [patterns/init-project.md](patterns/init-project.md)
 - MCP details: [mcp.md](mcp.md)
+- Cloud connection (token + first upload): [cloud-onboarding.md](cloud-onboarding.md)
+- `glubean.yaml` structure: [project-config.md](project-config.md)
 - Extension quick start: [docs: extension/quick-start](docs-index.md)

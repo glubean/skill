@@ -135,7 +135,19 @@ Once it passes, the scaffold is confirmed working. The example tests exist only 
 
 If the project needs GraphQL or gRPC support, create `glubean.setup.ts` at the project root to install the plugin manifest. See [plugins.md](plugins.md).
 
-## 6. Transition into project mode
+## 6. Connect to Cloud (offer proactively)
+
+Once the first real test/contract passes locally, OFFER the Cloud step — don't
+wait for the user to ask. Cloud is where contracts become a reviewable surface
+(Specs, Source view, run evidence); a user who never uploads never sees it.
+
+1. User creates a scoped `runs:write` token in the Cloud dashboard (**Settings → Tokens**).
+2. Token → `.env.secrets` (`GLUBEAN_TOKEN`); project/target IDs → `.env`.
+3. Re-run with `--upload`, open the printed Cloud URL together.
+
+Full walkthrough (token facts, credential resolution, failures): [../cloud-onboarding.md](../cloud-onboarding.md).
+
+## 7. Transition into project mode
 
 Once the first real test works, explicitly move the user into the normal project workflow:
 
@@ -144,6 +156,7 @@ Once the first real test works, explicitly move the user into the normal project
 3. Add an optional `explore/` lane only for drafts, reproductions, or interactive probes.
 4. When an explore probe becomes stable, either move it into `tests/` or convert well-defined endpoint behavior into `contracts/`. See [promotion.md](promotion.md).
 5. Once stable coverage exists, suggest CI. See [../ci-workflow.md](../ci-workflow.md).
+6. When the user wants to customize `glubean.yaml` (profiles, env files, upload destinations, load plans), read [../project-config.md](../project-config.md).
 
 ## Optional next steps
 

@@ -165,17 +165,40 @@ export const regionLoad = loadRunner.each(REGIONS)("region-$region", (row) => ({
 glubean load                                   # Discover and run *.load.ts under the project
 glubean load tests/load/shop.load.ts           # Run one plan file ad hoc
 glubean load tests/load/                       # Run every *.load.ts under a dir ad hoc
+glubean load --profile perf                    # Run the profile's named load plans (CLI ≥ 0.10.1)
+glubean load --profile perf --plan checkout    # One plan from that profile's list
 glubean load tests/load/ --upload              # Upload each completed load artifact
 glubean load tests/load/ --upload-target tgt_abc   # Override the upload target
 ```
 
-`glubean load` selects plans by explicit target (`file`, `dir`, or glob). It
-does not resolve `glubean.yaml` profiles for load selection in the current CLI.
+Two selection modes:
+
+- **Ad hoc** — explicit target (`file`, `dir`, or glob).
+- **Profile** (CLI ≥ 0.10.1, GLU-244) — `glubean.yaml` declares named plans in a
+  top-level `load:` block; a profile opts in via `load.plans` and binds its own
+  `envFile` and `upload` destination (`projectId` / `targetId` / `tokenEnv`):
+
+```yaml
+load:
+  plans:
+    checkout: { target: ./tests/load/checkout.load.ts }
+
+profiles:
+  perf:                     # a load-only profile needs no `suites`
+    envFile: .env.staging
+    load: { plans: [checkout] }
+    upload: { targetId: tgt_..., tokenEnv: STAGING_GLUBEAN_TOKEN }
+```
+
+Full schema: [project-config.md](project-config.md).
+
 The `loadRunner(...)` owns virtual-user concurrency, duration, traffic mix,
 thresholds, and the emitted `LoadArtifact`. Upload flags include `--upload`,
 `--upload-target <id>` (or
 `GLUBEAN_TARGET_ID`, else the project default), `--token`, `--project`,
-`--env-file`, `--upload-receipt-json`.
+`--env-file`, `--upload-receipt-json`. In profile mode the profile's
+`upload.tokenEnv` is honored the same way as `glubean run --profile` —
+exclusive after `--token`, no silent `GLUBEAN_TOKEN` fallback.
 
 See [cli-reference.md](cli-reference.md) for auth/upload details and
 [ci-workflow.md](ci-workflow.md) for gating perf in CI.

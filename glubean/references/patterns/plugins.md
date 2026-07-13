@@ -8,7 +8,7 @@ Glubean plugins extend `configure()` with additional capabilities. Each plugin i
 | `@glubean/oauth-code` | OAuth authorization code flow (interactive, explore mode) | `npm install @glubean/oauth-code` | [auth.md](auth.md) |
 | `@glubean/browser` | Browser testing: Puppeteer, auto-tracing, screenshots | `npm install @glubean/browser` | [browser.md](browser.md) |
 | `@glubean/graphql` | GraphQL query/mutation helpers | `npm install @glubean/graphql` | [graphql.md](graphql.md) |
-| `@glubean/grpc` | gRPC client with proto loading | `npm install @glubean/grpc` | [grpc.md](grpc.md) |
+| `@glubean/grpc` | gRPC client with proto loading | `npm install @glubean/grpc` | [docs: sdk/plugins/grpc](../docs-index.md); `defineGrpcCase` usage in [attachment-model.md](attachment-model.md) |
 
 ## Manifest-based plugins: install the manifest
 

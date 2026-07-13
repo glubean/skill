@@ -17,6 +17,8 @@ Quick lookup for AI agents. Read one mode guide first, then only the references 
 | [diagnose.md](diagnose.md) | Check project health and structure |
 | [test-after-workflow.md](test-after-workflow.md) | Step-by-step test-after writing workflow |
 | [mcp.md](mcp.md) | Configure MCP or understand MCP tool behavior |
+| [cloud-onboarding.md](cloud-onboarding.md) | Connect a project to Cloud: create + store the token, first `--upload`, credential resolution order |
+| [project-config.md](project-config.md) | `glubean.yaml` v1 structure: defaults, suites, profiles, upload, load plans, projections |
 | [ci-workflow.md](ci-workflow.md) | Wire stable tests into CI |
 | [sdk-reference.md](sdk-reference.md) | Look up SDK API details |
 | [cli-reference.md](cli-reference.md) | Look up CLI commands |
