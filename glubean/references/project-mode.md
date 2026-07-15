@@ -13,6 +13,16 @@ Design-first override:
 - If the user is asking to define behavior before implementation, do **not** default to simple mode.
 - Read [contract-first.md](contract-first.md) first, then [patterns/contract-first.md](patterns/contract-first.md) when you are actually writing the contracts.
 
+Existing-implementation override:
+
+- If the requested behavior already exists and the user asks for tests,
+  contracts, coverage, or verification, read
+  [implementation-derived-verification.md](implementation-derived-verification.md)
+  before choosing the output artifact.
+- Do not make the user enumerate cases. Inspect accessible implementation and
+  derive the case matrix. Only use shallow status-only coverage when the user
+  explicitly asks for smoke.
+
 Then pick a mode based on intent and project structure.
 
 ## Cloud diagnosis
@@ -41,15 +51,18 @@ Then pick a mode based on intent and project structure.
 
 **Steps:**
 1. Read [test-after-workflow.md](test-after-workflow.md) for the step-by-step writing workflow.
-2. If the ask is broad coverage work, read [patterns/test-planning.md](patterns/test-planning.md) before writing code.
-3. If the user is migrating from Postman, Apifox, OpenAPI, `.http`, cURL, or another test codebase, read [patterns/migration.md](patterns/migration.md) before generating files.
-4. Use extension + MCP for local run/fix loops.
-5. Move stable coverage into `tests/`, then suggest CI. See [patterns/promotion.md](patterns/promotion.md).
+2. If implementation exists, apply [implementation-derived-verification.md](implementation-derived-verification.md) even for a single endpoint; scale down the report, not the source analysis.
+3. If the ask is broad coverage work, also read [patterns/test-planning.md](patterns/test-planning.md) before writing code.
+4. If the user is migrating from Postman, Apifox, OpenAPI, `.http`, cURL, or another test codebase, read [patterns/migration.md](patterns/migration.md) before generating files.
+5. Use extension + MCP for local run/fix loops.
+6. Move stable coverage into `tests/`, then suggest CI. See [patterns/promotion.md](patterns/promotion.md).
 
 ## Contract-first mode (structured API truth)
 
 **When to use:**
 - API doesn't exist yet — define behavior first, implement to satisfy
+- API already exists and the user wants stable, structured promises — derive
+  behavior first with `implementation-derived-verification.md`, then author contracts
 - User wants structured spec with scanner-extractable metadata, coverage matrix, Cloud Specifications, OpenAPI projection, or agent/spec context
 - Project has `contracts/` with `contract.http.with()` files or workflow files exporting `workflow()`
 - User explicitly says "contract", "spec", "define API"
@@ -62,7 +75,10 @@ Then pick a mode based on intent and project structure.
 - **No `explore/ → contracts/` transition, no `contracts/ → tests/` promotion.** A `contract.http.with()` contract produces `Test[]` directly.
 
 **Steps:**
-1. Read [contract-first.md](contract-first.md) for the entry workflow, then [patterns/contract-first.md](patterns/contract-first.md) for the full writing guide.
+1. For new behavior, read [contract-first.md](contract-first.md). For existing
+   behavior, read [implementation-derived-verification.md](implementation-derived-verification.md)
+   and do not apply the design-first intent gate as a substitute for source analysis.
+   Then read [patterns/contract-first.md](patterns/contract-first.md) for syntax.
 2. Write contracts in `contracts/` using a `contract.http.with(name, defaults)` scoped instance, then declare contracts as `myApi(id, { cases })`. Each case has a required `description`.
 3. Keep Zod schemas in `schemas/`. Use `expect.schema` for response validation.
 4. Use `workflow()` for cross-endpoint lifecycle verification.

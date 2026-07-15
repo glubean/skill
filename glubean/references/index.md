@@ -8,7 +8,7 @@ Quick lookup for AI agents. Read one mode guide first, then only the references 
 |------|------------|
 | Docs | [docs-mode.md](docs-mode.md) |
 | Onboarding | [onboarding.md](onboarding.md) |
-| Project | [project-mode.md](project-mode.md) — routes to test-after or contract-first |
+| Project | [project-mode.md](project-mode.md) — routes to implementation-derived verification, test-after, or contract-first |
 
 ## Core refs
 
@@ -16,6 +16,7 @@ Quick lookup for AI agents. Read one mode guide first, then only the references 
 |------|------------------|
 | [diagnose.md](diagnose.md) | Check project health and structure |
 | [test-after-workflow.md](test-after-workflow.md) | Step-by-step test-after writing workflow |
+| [implementation-derived-verification.md](implementation-derived-verification.md) | Derive contracts, workflows, and tests from existing implementation without requiring the user to enumerate cases |
 | [mcp.md](mcp.md) | Configure MCP or understand MCP tool behavior |
 | [cloud-onboarding.md](cloud-onboarding.md) | Connect a project to Cloud: create + store the token, first `--upload`, credential resolution order |
 | [project-config.md](project-config.md) | `glubean.yaml` v1 structure: defaults, suites, profiles, upload, load plans, projections |
@@ -34,7 +35,7 @@ Quick lookup for AI agents. Read one mode guide first, then only the references 
 | [patterns/cloud-diagnosis.md](patterns/cloud-diagnosis.md) | Diagnose uploaded Cloud or CI runs from run IDs, focused failures, or run events |
 | [patterns/projection.md](patterns/projection.md) | Contract coverage report: API surface, deferred cases, gap analysis |
 | [docs: sdk/workflow](docs-index.md) | `workflow()` lifecycle API: call, action, check, compute, branch, switch, route, poll, each |
-| [patterns/test-planning.md](patterns/test-planning.md) | Coverage planning and gap reports |
+| [patterns/test-planning.md](patterns/test-planning.md) | Shared verification coverage planning and gap reports |
 | [patterns/migration.md](patterns/migration.md) | Migrate from Postman, Apifox, OpenAPI, `.http`, cURL, or legacy test code |
 | [patterns/promotion.md](patterns/promotion.md) | Promote `explore/` work into `tests/` (contracts don't need promotion) |
 | [patterns/context-setup.md](patterns/context-setup.md) | Set up `context/` and `GLUBEAN.md` for better generation |

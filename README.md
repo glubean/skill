@@ -11,6 +11,7 @@ Then ask your agent:
 
 ```text
 "write a smoke test for /users"
+"derive comprehensive contracts from our existing users API"
 "migrate our Postman collection into Glubean"
 "design the billing API contracts before I implement it"
 ```
@@ -27,10 +28,11 @@ The agent writes the test, runs it via MCP, reads the structured failure, fixes 
 | CI failure means scanning logs | Paste a Cloud run ID and the agent pulls focused failure evidence |
 | No migration path from existing tools | Phased migration from Postman, Apifox, OpenAPI, any language |
 | Invents behavior nobody asked for | Routes to contract-first when the API doesn't exist yet |
+| Makes you list every validation and error case | Scans accessible implementation and derives behavior-driven coverage |
 
 ## Two starting points
 
-**API already exists?** The agent reads your API surface, configures auth (with your confirmation), writes tests, and iterates until green.
+**API already exists?** The agent follows routes, validation, auth, domain branches, persistence constraints, error mapping, and existing tests. It derives meaningful cases, then writes contracts for stable promises and tests for imperative evidence. It only defaults to status-only coverage when you explicitly ask for smoke.
 
 **API doesn't exist yet?** Describe what it should do. The agent writes executable contracts in `contracts/` — the future implementation must satisfy them. After you build the API, the same contracts become your regression tests.
 
@@ -67,6 +69,7 @@ The skill routes automatically — you don't pick a mode.
 | Ask a question about Glubean | **Docs** — answers from bundled docs + fetches [glubean.com](https://glubean.com) for latest positioning |
 | No Glubean project yet | **Onboarding** — extension install, MCP config, `glubean init` |
 | In a Glubean project | **Project** — write, run, fix, improve tests |
+| Existing behavior needs tests or contracts | **Implementation-derived verification** — scan source, derive a case matrix, then author contracts/workflows/tests |
 | Uploaded run failed | **Cloud diagnosis** — fetch focused failures, group causes, propose next actions |
 | Migrate from existing tools | Asks "new project or current?" then phases: scan → confirm auth → slice → batch |
 
@@ -77,6 +80,7 @@ Pattern library, full SDK/CLI reference, product docs, and mode-specific workflo
 - **Auth** — bearer, OAuth2, API key, with explicit user confirmation before any auth code
 - **Migration** — from Postman, Apifox, OpenAPI, .http, cURL, legacy tests in any language
 - **Contract-first** — `contract.http.with()` endpoint promises, `workflow()` lifecycle promises, projection reports
+- **Implementation-derived verification** — source-backed success, validation, auth, state, conflict, and error cases without requiring the user to enumerate them
 - **Data-driven** — `test.each`, `test.pick`, YAML/JSON/CSV loaders
 - **Builder + workflow** — imperative `test()` steps for runtime evidence; projectable `workflow()` for lifecycle specs
 - **Webhook** — tunnel proxy (smee.io), delivery verification, signature checking
@@ -86,7 +90,7 @@ Pattern library, full SDK/CLI reference, product docs, and mode-specific workflo
 
 ## What the agent can do
 
-- **Generate** tests from API specs, endpoint descriptions, or natural language
+- **Generate** tests and contracts from API specs, implementation source, endpoint descriptions, or natural language
 - **Run** tests via MCP tools and read structured results
 - **Fix** failures by reading typed `expected` vs `actual` — not terminal noise
 - **Diagnose** uploaded Cloud or CI runs from focused failure summaries

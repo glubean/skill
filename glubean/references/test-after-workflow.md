@@ -2,12 +2,21 @@
 
 Step-by-step guide for writing, running, and fixing tests against an existing API.
 
+Before this workflow, read
+[implementation-derived-verification.md](implementation-derived-verification.md)
+whenever implementation source is accessible and the user did not explicitly
+ask for smoke. That shared workflow determines the behavior and case inventory;
+this file determines how to express and run the resulting `test()` evidence.
+
 ## 1. Read the project before writing code
 
 - Read `GLUBEAN.md` first — it is the primary context source. It may contain:
   - `view ../src/routes/` or similar pointers to source code (resolve and read them)
   - Business rules, auth mechanism, naming conventions
 - Read `config/`, `tests/`, and `explore/` to learn the project's conventions.
+- Locate and follow the implementation path for the requested behavior: route
+  or controller, validation, auth middleware, service/domain branches,
+  persistence constraints, error mapping, and relevant existing tests.
 - If `types/` or `schemas/` don't exist yet, create them when needed instead of inlining types or schemas in test files.
 
 **Fresh project check:** If `GLUBEAN.md` contains only placeholder comments (no filled content) and `context/` does not exist, ask the user for the minimum needed before writing any code:
@@ -27,10 +36,19 @@ Read [index.md](index.md) and pick 1-4 pattern files relevant to the current tas
 - Check `context/*-endpoints/_index.md` first if split endpoint docs exist.
 - If not, search `context/` for OpenAPI files such as `.json`, `.yaml`, or `.yml`.
 - If context is missing or thin, read [patterns/context-setup.md](patterns/context-setup.md) for the decision tree.
+- When implementation source is accessible, read it even if OpenAPI or context
+  already provides the surface. Specs describe shape; implementation reveals
+  validation, authorization, state, conflict, and error branches.
 - If there is only one large OpenAPI file and no `*-endpoints/_index.md`, suggest `glubean spec split` or `npx glubean@latest spec split` so future reads are cheaper, more targeted, and use fewer context tokens, leaving more room for business rules and existing tests.
 - If the user asks to improve coverage or find gaps, use `glubean_get_metadata` first to inventory files, tags, and test count before manually reading many test files.
 - If the codebase already has tests for the same service, read those before creating a new file.
 - If the API shape is still unclear and MCP is available, run an existing nearby test with traces to inspect the response schema.
+- Do not treat a successful trace as complete coverage. A trace observes one
+  path; source analysis identifies the unexecuted paths that need cases.
+- Do not treat constraints represented only in a Zod/JSON Schema/OpenAPI shape
+  as executed test coverage. Apply the executed/projected-only/excluded ledger
+  from `implementation-derived-verification.md`; test-after must send requests
+  that reach every server rule it claims to cover.
 
 ## 4. Set up auth and client config
 

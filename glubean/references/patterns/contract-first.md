@@ -1,5 +1,11 @@
 # Contract-First: Executable Contracts Before Implementation
 
+> **Route first:** this file's workflow and authority model are design-first.
+> When behavior is already implemented and the user wants tests or contracts,
+> read [../implementation-derived-verification.md](../implementation-derived-verification.md)
+> first. Use this file's contract syntax sections after deriving a source-backed
+> case matrix; do not substitute the design-first intent gate for source analysis.
+
 ## Why this pattern
 
 **Problem:** AI agents jump from vague product intent straight to code implementation. Without an intermediate alignment step, the agent guesses too much — wrong status codes, invented field names, missing error cases, broken cross-endpoint contracts.

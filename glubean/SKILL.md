@@ -2,8 +2,10 @@
 name: glubean
 description: >-
   Answer questions about Glubean docs, help users onboard into a real Glubean
-  setup, or write/run/fix tests inside an existing Glubean project. Use when
-  the user asks to learn Glubean, set it up, or work with @glubean/sdk.
+  setup, derive meaningful tests or contracts from existing implementation,
+  or write/run/fix verification inside a Glubean project. Use when the user
+  asks to learn Glubean, set it up, verify existing code, improve coverage, or
+  work with @glubean/sdk.
 license: MIT
 metadata:
   author: glubean
@@ -36,7 +38,8 @@ Then route by intent plus environment:
 - **Docs**: explanation only, with no active project task. Read [references/docs-mode.md](references/docs-mode.md).
 - **Onboarding**: no Glubean project yet, and the user wants to get set up properly. Read [references/onboarding.md](references/onboarding.md).
 - **Project**: the repo already looks like a Glubean project, or the user wants real test work in one. Read [references/project-mode.md](references/project-mode.md).
-- **Design-first / contract-first**: the user wants to define behavior before implementation, write contracts, or plan an API surface. Route to [references/contract-first.md](references/contract-first.md) immediately, then read [references/patterns/contract-first.md](references/patterns/contract-first.md) when writing the actual contracts.
+- **Implementation-derived verification**: the behavior already exists and the user asks for tests, contracts, coverage, or verification. Read [references/implementation-derived-verification.md](references/implementation-derived-verification.md) before choosing `contract()`, `workflow()`, or `test()` output.
+- **Design-first / contract-first**: the user wants to define new behavior before implementation or plan a new API surface. Route to [references/contract-first.md](references/contract-first.md) immediately, then read [references/patterns/contract-first.md](references/patterns/contract-first.md) when writing the actual contracts.
 
 ## Intent examples
 
@@ -61,19 +64,26 @@ Then route by intent plus environment:
   - "Improve my test coverage"
   - "Fix this failing test"
   - "Add auth boundary tests"
-  - → Use `test()` in `explore/` or `tests/`
+  - → For existing behavior, read `implementation-derived-verification.md`; use `test()` in `explore/` or `tests/` for the resulting imperative evidence
 - Cloud diagnosis
   - "Why did this Glubean run fail?"
   - "Diagnose this Cloud run: clr_..."
   - "Fetch failures for this uploaded CI run"
   - → Read [references/patterns/cloud-diagnosis.md](references/patterns/cloud-diagnosis.md) before pulling Cloud run data
-- Project — contract-first mode (advanced, structured spec)
+- Project — implementation-derived verification
+  - "Write tests for this existing endpoint"
+  - "Generate contracts from this API implementation"
+  - "Improve coverage without making me list every case"
+  - → Inspect route/controller, validation, auth, domain/service branches, persistence constraints, error mapping, and existing tests
+  - → Derive a behavior/case matrix; do not default to a single happy-path or status-only case unless the user explicitly asks for smoke
+  - → Express stable promises as contracts, lifecycle promises as `workflow()`, and imperative evidence as `test()`
+- Project — contract-first mode (advanced, new structured spec)
   - "I need a users API with CRUD"
   - "Design the billing endpoint before I implement it"
-  - "Write contracts for my API"
+  - "Write contracts for an API we have not implemented"
   - "What's my contract coverage?"
   - "Generate a projection report"
-  - → Treat this as design-first, not simple mode; read `contract-first.md` before simple-mode defaults
+  - → Treat this as design-first only when defining new behavior; read `contract-first.md` before simple-mode defaults
   - → Use `contract.http.with()` for endpoint promises and `workflow()` for lifecycle promises
   - → Only if user explicitly asks for contracts, or project already has `contracts/`
 - Project — load testing (opt-in; performance under concurrency)
@@ -123,6 +133,7 @@ Apply these unless project-specific instructions override them:
     Use a real `SchemaLike` (`{ safeParse, toJSONSchema }` returning a JSON Schema **with** `format`/`enum`/bounds/`description`, or a zod schema) — a type-only placeholder (`{} as SchemaLike<T>`) projects NOTHING (empty `requestBody`). The schema's constraints ARE the contract a reviewer reads.
 28. **Every OPAQUE workflow node needs a real `description`.** `compute`/`action` nodes project `opaque` (their transform/IO logic can't be statically shaped), so the node `description` is the ONLY thing a reviewer can read to understand the step — and one opaque node makes the whole workflow a PARTIAL projection. Never leave an opaque node as a bare two-word name: pass `{ id, description }` instead of a string id — `b.compute({ id: "mark-seed", description: "Mark the run as needing a seed user (sets state.seed=true) so a later step provisions the first account." }, (s) => ...)`. The description is the partial projection's way to recover the semantics the shape can't.
 29. **Gate every project on `typecheck` + `lint`, not just a green run.** `glubean run` executes via `tsx` — it does NOT typecheck, so a contract can run green while `tsc` rejects it. And **`tsc` has NO deprecation diagnostic at all** (`@deprecated` is only an editor strikethrough) — the only CLI/CI way to catch it is ESLint's `@typescript-eslint/no-deprecated`. Glubean ships Zod 4, whose deprecated surface (`.passthrough()`, `z.string().uuid()/email()/datetime()`) is exactly what Zod-3-era code uses, so projects silently rot. So: ensure the project has `npm run typecheck` (tsc) AND `npm run lint` (eslint no-deprecated), and run BOTH before "done", reporting each exit 0 alongside the run. If a project lacks them — including older `glubean init` output — **retrofit the gates** (tsconfig + eslint.config.js + scripts + devDeps). Write `verify` as `async verify(ctx, res: T)` and use Zod 4 forms (`z.email()/z.uuid()/z.iso.datetime()`, `.loose()`). Full recipe + retrofit steps: [references/patterns/type-safety.md](references/patterns/type-safety.md).
+30. **For existing behavior, derive verification from the implementation by default.** Read [references/implementation-derived-verification.md](references/implementation-derived-verification.md) before authoring tests or contracts. Inspect the accessible source and existing tests, derive meaningful success, validation, auth, state, conflict, and error cases, and map every discovered rule to executed evidence or an explicit gap. A request/response schema or OpenAPI projection documents a constraint but does **not** prove that the implementation enforces it. Only generate a reachability/status-only case when the user explicitly asks for smoke.
 
 For detailed navigation, start with [references/index.md](references/index.md).
 

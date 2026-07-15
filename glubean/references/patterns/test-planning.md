@@ -1,10 +1,10 @@
-# Test Planning — Systematic Coverage from API Knowledge
+# Verification Planning — Systematic Coverage from API Knowledge
 
 ## Why this matters
 
 **Problem:** users ask "write tests for my API" but don't specify which scenarios to cover. The agent defaults to one smoke test + one CRUD test per endpoint, missing auth boundaries, validation rules, edge cases, and error paths.
 **Alternative:** wait for the user to list every scenario — but most users don't know what to ask for, so coverage stays shallow.
-**This pattern:** the agent proactively analyzes the API surface, derives a test plan across multiple dimensions, and presents it for confirmation before writing. The user reviews and adjusts — they don't need to be a test planning expert.
+**This pattern:** the agent proactively analyzes the API surface and implementation, then derives a verification plan across multiple dimensions. The user does not need to enumerate cases. Express the result as contracts, workflows, or tests according to the behavior being modeled.
 
 ## When to use this
 
@@ -13,8 +13,9 @@
 - User asks to "improve test coverage" or "what am I missing?"
 - Agent is about to write tests for 3+ endpoints
 - Agent has access to OpenAPI spec, source code, or API docs in `context/`
+- User asks for contracts around an existing implementation
 
-For single-endpoint requests ("write a smoke test for /health"), skip the full planning process — just write the test.
+For an explicit single-endpoint smoke request ("write a smoke test for /health"), skip the full planning process. A generic request for tests or contracts for one endpoint still requires a proportional implementation analysis; shorten the report, not the evidence gathering.
 
 ## Step 1: Gather API knowledge
 
@@ -137,9 +138,14 @@ Present the result as a gap report before writing code:
 
 Use `glubean_get_metadata` as the fast inventory step, not as the final answer. It tells you what files and tags exist; the spec and selected test files tell you what is still missing.
 
-## Step 3: Derive test scenarios
+## Step 3: Derive verification scenarios
 
-Map each endpoint's analysis to concrete test scenarios using these coverage dimensions:
+Map each endpoint's analysis to concrete scenarios using these coverage dimensions. Choose contract cases for stable observable promises, `workflow()` for lifecycle promises, and `test()` for imperative evidence.
+
+Keep execution evidence separate from projection: a schema may describe a
+constraint without proving the server enforces it. Mark each discovered rule as
+executed, projected-only, or excluded/unknown, and report projected-only rules
+as remaining gaps.
 
 ### Coverage dimensions (ordered by priority)
 
@@ -188,9 +194,9 @@ Map each endpoint's analysis to concrete test scenarios using these coverage dim
 - Internal implementation details (DB queries, cache behavior)
 - UI-specific behavior (unless testing browser endpoints)
 
-## Step 4: Present the plan
+## Step 4: Present or record the plan
 
-Before writing any test code, present a structured plan to the user:
+Before writing, produce a structured plan. When the user asked to generate or improve verification, share it as a progress update and continue unless a material ambiguity requires a decision. Stop for confirmation only when the user asked for a plan/audit, or when source, requirements, auth, or safe execution conflict.
 
 ```
 ## Test Plan: Users API
@@ -236,7 +242,7 @@ Want me to proceed, or adjust the plan?
 - Group by coverage dimension, not by endpoint
 - Show file count and test count — the user should know the scope
 - Flag any gaps: "I couldn't determine auth requirements — do these endpoints require a token?"
-- Always ask for confirmation before writing
+- Do not ask the user to enumerate cases or confirm facts already established by source. Ask only for material unresolved decisions.
 
 ## Step 5: Write in priority order
 
