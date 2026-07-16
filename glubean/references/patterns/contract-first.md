@@ -144,6 +144,8 @@ For the canonical v10 pattern (per-case Needs + overlay), see [attachment-model.
 
 Use a scoped instance with `cases`. Each case must have a diagnostic `description` explaining the business rule, boundary, or invariant it verifies. Every exported contract must be preceded by `// @contract` on the line above.
 
+**Order cases by ascending `expect.status`, happy path first** (SKILL rule 31). Cases render in source order on every review surface, so put the 2xx success case on top, then the negatives climbing by status (`400 → 401 → 403 → 404 → 409 → 422`), and within one status go common → extreme. The Style A example below follows this: `success` (201) → `invalidBody` (400) → `noAuth` (401) → `viewerBlocked` (403). It keeps the happy path findable even when a contract grows past ten cases.
+
 #### Style A — inline cases (no Needs / static input)
 
 Simplest. Use when the case has no runtime input (no `needs`, no function-valued action fields).
