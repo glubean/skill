@@ -35,6 +35,16 @@ npx glubean@latest init --contract-first                 # contract-first scaffo
 
 Current default init creates a runnable project with `tests/`, `contracts/`, `glubean.yaml`, `GLUBEAN.md`, `.env`, `.env.secrets`, `.gitignore`, and package scripts. It does not create `explore/` by default; add an `explore/` lane later only when the user needs drafts or reproductions.
 
+The generated operational scripts are stable across the default,
+contract-first, and demo templates:
+
+```bash
+npm run discover   # write catalog.yml and print the asset/readiness summary
+npm run doctor     # read-only diagnostics; non-zero on blocking issues
+npm run sync       # glubean sync --env-file .env
+npm run upload     # run the local profile and upload target-scoped evidence
+```
+
 ```
 What's your API base URL for your default test environment? [https://dummyjson.com]
 ```
@@ -46,8 +56,8 @@ The CLI generates **8 files**:
 ```
 package.json              # @glubean/sdk + @glubean/runner in dependencies
 glubean.yaml              # tests + contracts suites; local / ci / contract-smoke profiles
-.env                      # BASE_URL=<entered URL>
-.env.secrets              # credentials template (gitignored)
+.env                      # BASE_URL + GLUBEAN_PROJECT_ID/TARGET_ID/API_URL
+.env.secrets              # GLUBEAN_TOKEN + target credentials (gitignored)
 .gitignore
 GLUBEAN.md                # project conventions for this skill
 tests/api.test.ts         # example test (replace with real paths)
@@ -123,6 +133,10 @@ npx glubean@latest run --profile local --verbose
 
 Once it passes, the scaffold is confirmed working. The example tests exist only to verify setup — replace them with tests against the real target API.
 
+Then run `npm run discover` so the user can see exactly which generated files,
+tests, contracts/cases, workflows, and environments Glubean detected. This is
+an inventory step, not a Cloud publication.
+
 ## 5. Write the first real test
 
 1. Set `BASE_URL` to the target API in `.env`
@@ -143,7 +157,9 @@ wait for the user to ask. Cloud is where contracts become a reviewable surface
 
 1. User creates a scoped `runs:write` token in the Cloud dashboard (**Settings → Tokens**).
 2. Token → `.env.secrets` (`GLUBEAN_TOKEN`); project/target IDs → `.env`.
-3. Re-run with `--upload`, open the printed Cloud URL together.
+3. Run `npm run doctor` to verify the token/project/scope/target without writing.
+4. With explicit approval, use `npm run sync` for source projections and/or
+   `npm run upload` for local-profile run evidence, then open the printed Cloud URL together.
 
 Full walkthrough (token facts, credential resolution, failures): [../cloud-onboarding.md](../cloud-onboarding.md).
 

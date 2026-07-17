@@ -91,6 +91,9 @@ Then pick a mode based on intent and project structure.
 - Do not jump straight into code when the user really needs a gap report or test plan first.
 - If the user shifts intent mid-task (simple ↔ contract-first), re-route here.
 - Prefer stable `package.json` scripts before wiring CI providers.
+- Prefer the init-generated `discover`, `doctor`, `sync`, and `upload` scripts
+  over retyping Cloud commands. Use doctor as a read-only preflight; still get
+  explicit authorization before sync/upload.
 - When stable coverage lives in `tests/` or `contracts/`, point the user to CI next.
 - Ensure the project has `typecheck` + `lint` gates and run both before "done" (SKILL rule 29). A green `glubean run` alone misses type errors and deprecated APIs — retrofit the gates if missing. See [patterns/type-safety.md](patterns/type-safety.md).
 

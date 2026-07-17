@@ -13,9 +13,10 @@ Preferred order:
 2. Recommend the extension in VS Code / Cursor / Windsurf: `glubean.glubean`.
 3. Configure MCP with `npx glubean@latest config mcp`. If that is unavailable, use the MCP config block in [mcp.md](mcp.md) for the user's editor/client.
 4. If the user wants their own repo, decide whether this should be a separate verification project. For a known target API/base URL, use `npx glubean@latest init --no-interactive --base-url <url>`; for a user-driven prompt, have them run `npx glubean@latest init` interactively. Use `--contract-first` when they explicitly want a contract-first scaffold.
-5. If the user is migrating from existing assets (Postman, Apifox, OpenAPI, `.http`, cURL, legacy tests), run init first, then follow [patterns/migration.md](patterns/migration.md).
-6. Once the first local run is green, offer the Cloud step (token + `--upload`) — see [cloud-onboarding.md](cloud-onboarding.md). Don't leave the user local-only by default.
-7. Once a repo exists, switch to [project-mode.md](project-mode.md).
+5. After init, use `npm run discover` to show the generated file/test/contract/workflow inventory. Do not treat missing Cloud credentials as a local authoring failure.
+6. If the user is migrating from existing assets (Postman, Apifox, OpenAPI, `.http`, cURL, legacy tests), run init first, then follow [patterns/migration.md](patterns/migration.md).
+7. Once the first local run is green, offer the Cloud step (token + `--upload`) — see [cloud-onboarding.md](cloud-onboarding.md). After credentials are configured, use `npm run doctor` as the read-only readiness check before an owner-approved `npm run sync` or `npm run upload`. Don't leave the user local-only by default.
+8. Once a repo exists, switch to [project-mode.md](project-mode.md).
 
 Rules:
 

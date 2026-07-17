@@ -53,9 +53,24 @@ GLUBEAN_TARGET_ID=tgt_...
   that profile's token; when set it is exclusive after `--token` — no silent
   fallback to `GLUBEAN_TOKEN`.
 
-## 3. Upload a run
+## 3. Verify readiness without publishing
+
+Every current `glubean init` template includes a doctor script:
 
 ```bash
+npm run doctor
+npm run doctor -- --filter env:production
+```
+
+Doctor scans the asset inventory and validates token, project, `runs:write`
+capability, and target selection through a read-only Platform API check. It
+does not sync projections or upload a run. A green result proves readiness; it
+is not permission to publish.
+
+## 4. Upload a run
+
+```bash
+npm run upload                      # generated script: local profile + upload
 npx glubean run --upload            # any run mode takes --upload
 npx glubean ci run --upload         # CI profile
 npx glubean run --tag smoke --upload
@@ -69,11 +84,11 @@ target.
 Keep upload and sync distinct (SKILL.md rule 20): `--upload` sends
 target-scoped **run evidence**; `glubean sync` sends project-scoped **source
 projections** (Specs/OpenAPI/agent context) without running tests. A team that
-wants the Specs pages current after contract edits runs `glubean sync`; a team
+wants the Specs pages current after contract edits runs `npm run sync`; a team
 that wants execution history runs `--upload`. Rule 21's scope caveat applies to
 sync (`runs:write` gates it in current Cloud code).
 
-## 4. Credential resolution order (when debugging "why did upload fail")
+## 5. Credential resolution order (when debugging "why did upload fail")
 
 | Field | Resolution order |
 | --- | --- |
@@ -94,7 +109,7 @@ Common failures:
   token's org, or the API URL points at an instance that didn't issue the
   token (tokens are only valid on the instance that created them).
 
-## 5. CI
+## 6. CI
 
 Store the `glb_` token in the CI provider's secret store, inject as
 `GLUBEAN_TOKEN`; project/target IDs stay in the committed `.env` so no second

@@ -9,6 +9,8 @@
 | `glubean run` | Run tests locally (a profile, a target, or both) |
 | `glubean load` | Run load tests locally (a .load.ts plan) + optional upload |
 | `glubean ci run` | Run the `ci` profile (= `glubean run --profile ci`) |
+| `glubean discover` | Write an asset/environment catalog and show sync/upload readiness |
+| `glubean doctor` | Print actionable asset/readiness diagnostics; exit non-zero when blocked |
 | `glubean sync` | Sync source-derived projections to Cloud Specifications/OpenAPI |
 | `glubean contracts` | Project contract specs as markdown, JSON, OpenAPI, or named projections |
 | `glubean env` | Show or switch the active `.env` file |
@@ -133,6 +135,52 @@ glubean ci run --suite tests             # Narrow to one suite
 
 ---
 
+## glubean discover
+
+Build a deterministic catalog of recognized source files, tests, contracts and
+cases, workflows, load plans, OpenAPI paths, environments, and separate
+sync/upload readiness. It never syncs or uploads.
+
+```bash
+glubean discover                         # Write <project>/catalog.yml
+glubean discover --out catalog.json      # Infer JSON from the extension
+glubean discover --out - --format yaml   # Catalog on stdout
+glubean discover --filter type:contract  # type:, file:, tag:, id:, env:
+glubean discover --offline               # Skip the read-only Cloud check
+glubean discover --strict                # Exit non-zero on blocking issues
+```
+
+When credentials exist, the read-only Cloud check verifies the token, project,
+writable role, `runs:write` scope, and upload target and returns the canonical
+project URL. The catalog records only `tokenPresent`; it never writes the token
+value.
+
+## glubean doctor
+
+Use the same discovery engine for problem-focused output. Doctor writes no file
+by default and exits 1 for blocking asset or readiness failures.
+
+```bash
+glubean doctor
+glubean doctor --filter env:production
+glubean doctor --out doctor.json
+```
+
+Current init templates expose both commands plus the Cloud actions as stable
+scripts:
+
+```bash
+npm run discover
+npm run doctor
+npm run sync      # glubean sync --env-file .env
+npm run upload    # glubean run --profile local --upload
+```
+
+Doctor is only a read-only preflight. Do not infer authorization to execute
+`sync` or `upload` from a successful result.
+
+---
+
 ## glubean sync
 
 Sync source-derived projections to Cloud without running tests.
@@ -212,7 +260,7 @@ glubean init                             # Interactive prompt in current directo
 glubean init --contract-first            # Contract-first scaffold
 ```
 
-Current default init creates: `package.json`, `glubean.yaml` (tests + contracts suites, `local`/`ci`/`contract-smoke` profiles), `tests/`, `contracts/`, `.env`, `.env.secrets`, `.gitignore`, and `GLUBEAN.md`. It does not create `explore/` by default.
+Current default init creates: `package.json`, `glubean.yaml` (tests + contracts suites, `local`/`ci`/`contract-smoke` profiles), `tests/`, `contracts/`, `.env`, `.env.secrets`, `.gitignore`, and `GLUBEAN.md`. It does not create `explore/` by default. Its package scripts include `discover`, `doctor`, `sync`, and `upload`; the upload script runs the stable `local` profile.
 
 ---
 
@@ -292,14 +340,16 @@ glubean validate-metadata -d ./tests     # Specify project root
 ```bash
 # 1. Write tests (manually or with AI — point AI at your OpenAPI spec directly)
 
-# 2. Run and verify
+# 2. Inventory, run, and verify
+npm run discover
 glubean run --verbose
 
 # 3. Store a glb_ token in .env.secrets or pass --token
 
-# 4. Upload results
-glubean run --upload
+# 4. Read-only Cloud readiness check
+npm run doctor
 
-# 5. Sync source projections for Specifications/OpenAPI
-glubean sync
+# 5. With publication approval, upload evidence and sync source projections
+npm run upload
+npm run sync
 ```
