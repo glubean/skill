@@ -9,6 +9,14 @@ import { test, workflow, contract, configure, defineHttpCase, inboundCase, defin
 import { loadScenario, loadRunner, feeder } from "@glubean/sdk/load";  // load APIs are a subpath
 import { browser } from "@glubean/browser";
 import type { InstrumentedPage } from "@glubean/browser";
+import {
+  createExtensionTest,
+  resolveUnpackedExtension,
+} from "@glubean/browser/chrome-extension";
+import type {
+  ExtensionPage,
+  ExtensionSidePanelHandle,
+} from "@glubean/browser/chrome-extension";
 ```
 
 ---
@@ -640,6 +648,63 @@ export const browserTest = test.extend({
   },
 });
 ```
+
+### Unpacked Chrome extensions and native Side Panel (`@glubean/browser` >= 0.12.0)
+
+`createExtensionTest({ extensions, ...browserOptions })` returns an
+extension-aware test fixture and `ExtensionBrowser`. Its pages expose
+extension-only capabilities as `ExtensionPage["extension"]`.
+
+```typescript
+const extension = resolveUnpackedExtension("apps/extension/dist");
+const { test: extensionTest } = createExtensionTest({
+  extensions: extension.path,
+  baseUrl: "{{APP_URL}}",
+});
+
+export const nativeSidePanel = extensionTest(
+  {
+    id: "native-side-panel",
+    description:
+      "The toolbar action opens the declared native Side Panel and its handle closes cleanly.",
+    tags: ["browser", "extension"],
+    requires: "browser",
+  },
+  async (ctx) => {
+    await ctx.page.goto("/sidepanel-fixture");
+
+    const panel: ExtensionSidePanelHandle =
+      await ctx.page.extension.sidePanel.open({
+        extension: { path: extension.path },
+        timeout: 10_000,
+      });
+
+    ctx.expect(await panel.page.title()).toBe(
+      "Extension Side Panel",
+      "the toolbar action opens the declared native Side Panel document",
+    );
+    await panel.close({ timeout: 10_000 });
+    ctx.expect(await ctx.page.extension.sidePanel.current({
+      extension: { path: extension.path },
+    })).toBe(
+      null,
+      "closing the Side Panel handle leaves no matching active panel",
+    );
+  },
+);
+```
+
+- `open(options?)` triggers the real extension toolbar action and returns the
+  matching native panel handle.
+- `current(options?)` returns the matching active handle or `null` without
+  triggering the action.
+- `handle.page` is a raw Puppeteer `Page`; `handle.close(options?)` is
+  idempotent and waits until that panel page is no longer active.
+- `extension` may select by id, name, or unpacked path; `pagePath`, `timeout`,
+  and `interval` refine discovery.
+
+For setup, proof boundaries, and a complete test, read
+[patterns/browser.md](patterns/browser.md).
 
 ### Page API
 

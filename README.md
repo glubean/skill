@@ -86,7 +86,8 @@ Pattern library, full SDK/CLI reference, product docs, and mode-specific workflo
 - **Webhook** — tunnel proxy (smee.io), delivery verification, signature checking
 - **Cloud diagnosis** — run-ID failure triage through focused Cloud evidence
 - **CI** — GitHub Actions, GitLab, Bitbucket, with environment and secret mapping
-- **And more** — configure, smoke, CRUD, assertions, schemas, metrics, polling, session, GraphQL, browser, plugins
+- **Browser & Chrome extensions** — page automation, unpacked extensions, options/content-script proof, and native Side Panel lifecycle verification
+- **And more** — configure, smoke, CRUD, assertions, schemas, metrics, polling, session, GraphQL, plugins
 
 ## What the agent can do
 

@@ -39,6 +39,17 @@ export const dashboardUI = contract.browser.with("dashboardUI", {
 `browser()` (the client, via `configure`) and `browserPlugin` (the adapter, via `installPlugin`) are TWO
 separate install paths — you need both for Mode A.
 
+When the scoped client comes from `browser({ launch: true, extensions })`,
+each `contract.browser` step action infers `ExtensionPage` at authoring and
+typecheck time. The Mode A runtime can call
+`page.extension.sidePanel.open()` / `current()` and close the returned handle.
+The handle's `page` is a separate raw Puppeteer page, outside the host page's
+single-page evidence window; assert panel UI imperatively in the action.
+Declarative `expect[]` does not yet judge extension-owned panel pages.
+Extension-backed clients launch visible Chrome, so mark these cases
+`requires: "browser"` and run them with `--include-browser`; see
+[case-execution.md](case-execution.md) and [browser.md](browser.md).
+
 ## Contract shape
 
 ```ts

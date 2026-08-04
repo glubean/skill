@@ -58,7 +58,7 @@ Quick lookup for AI agents. Read one mode guide first, then only the references 
 | [patterns/case-execution.md](patterns/case-execution.md) | `requires` / `defaultRun` / `runnability` — mark cases that need browser, OOB, opt-in, or attachment |
 | [patterns/auth.md](patterns/auth.md) | Auth strategies after user confirmation |
 | [patterns/graphql.md](patterns/graphql.md) | GraphQL testing |
-| [patterns/browser.md](patterns/browser.md) | Browser testing (the `browser()` page-automation client) |
+| [patterns/browser.md](patterns/browser.md) | Browser testing with `browser()` and `createExtensionTest()`, including unpacked extension surfaces and native Side Panel proof |
 | [patterns/contract-browser.md](patterns/contract-browser.md) | `contract.browser` journeys — Mode A (`glubean run`) + Mode B (agent QA `glubean qa`) |
 | [patterns/plugins.md](patterns/plugins.md) | Plugin index: `@glubean/auth`, `@glubean/browser`, `@glubean/graphql`, `@glubean/oauth-code` |
 | [patterns/multi-env.md](patterns/multi-env.md) | Multi-environment setup: env files, `${HOST_VAR}` passthrough, switching |

@@ -5,7 +5,8 @@ description: >-
   setup, derive meaningful tests or contracts from existing implementation,
   or write/run/fix verification inside a Glubean project. Use when the user
   asks to learn Glubean, set it up, verify existing code, improve coverage, or
-  work with @glubean/sdk.
+  work with @glubean/sdk or @glubean/browser, including unpacked Chrome
+  extensions and native Side Panel verification.
 license: MIT
 metadata:
   author: glubean
@@ -92,6 +93,10 @@ Then route by intent plus environment:
   - "Add a performance gate to CI"
   - → Read [references/load-testing.md](references/load-testing.md); author a `*.load.ts` with `loadScenario()` + `loadRunner()` + thresholds, run with `glubean load <file|dir|glob>` and add `--upload` / `--upload-target` only when the user intentionally wants Cloud upload
   - → Opt-in only — it generates real concurrent traffic; never auto-write load tests during routine functional coverage
+- Project — browser and Chrome extension testing
+  - "Test my unpacked extension's options page, content script, or Side Panel"
+  - "Prove the toolbar action opens and closes the native Side Panel"
+  - → Read [references/patterns/browser.md](references/patterns/browser.md); use `createExtensionTest()` for extension-backed pages and keep direct document rendering proof separate from the native toolbar-action lifecycle
 
 ## Global rules
 
