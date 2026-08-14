@@ -12,7 +12,7 @@ You need this when the **default overlay-driven** case execution isn't what you 
 
 If you don't have a specific reason for one of those, you don't need this pattern — the overlay handles things automatically.
 
-Companion pattern: [attachment-model.md](attachment-model.md) for `defineHttpCase<Needs>` / `contract.bootstrap()` / `requireAttachment`.
+Companion pattern: [attachment-model.md](attachment-model.md) for `httpCase(Schema)` / `contract.bootstrap()` / `requireAttachment`.
 
 ## The three channels
 
@@ -30,8 +30,7 @@ You already have the input. Skip the overlay; run the case with this input direc
 
 ```bash
 # Case shape (with needs):
-#   const authorized = defineHttpCase<{ token: string }>({
-#     needs: z.object({ token: z.string() }),
+#   const authorized = httpCase(z.object({ token: z.string() }))({
 #     headers: ({ token }) => ({ Authorization: `Bearer ${token}` }),
 #     ...
 #   });
@@ -250,5 +249,5 @@ The harness reads these env vars, populates the SDK's `runner-input-channel` sto
 
 ## Cross-references
 
-- [attachment-model.md](attachment-model.md) — the contract-side mechanics: `defineHttpCase<Needs>`, `contract.bootstrap()`, §5.1 dispatch, §6.3 runnability.
+- [attachment-model.md](attachment-model.md) — the contract-side mechanics: `httpCase(Schema)`, `contract.bootstrap()`, §5.1 dispatch, §6.3 runnability.
 - [session-auth.md](session-auth.md) — global token alternative for projects where every contract uses one shared token.

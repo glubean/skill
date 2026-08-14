@@ -5,7 +5,7 @@ Quick reference for `@glubean/sdk` and `@glubean/browser`. For full type details
 ## Imports
 
 ```typescript
-import { test, workflow, contract, configure, defineHttpCase, inboundCase, definePlugin, defineSession, fromDir, fromCsv, fromJson, fromYaml, fromJsonl } from "@glubean/sdk";
+import { test, workflow, contract, configure, httpCase, inboundCase, definePlugin, defineSession, fromDir, fromCsv, fromJson, fromYaml, fromJsonl } from "@glubean/sdk";
 import { loadScenario, loadRunner, feeder } from "@glubean/sdk/load";  // load APIs are a subpath
 import { browser } from "@glubean/browser";
 import type { InstrumentedPage } from "@glubean/browser";
@@ -158,7 +158,8 @@ ctx.vars.require("KEY")              // Read env var (throws if missing)
 ctx.secrets.require("KEY")           // Read secret (auto-redacted)
 ctx.trace({ method, url, status, duration, ... })  // Record API trace
 ctx.metric("name", value, { unit?, tags? })        // Record metric
-ctx.validate(data, zodSchema, label?) // Schema validation
+ctx.validate(data, zodSchema, label?) // Schema validation — returns `T | undefined`
+ctx.validate(data, zodSchema, label, { severity: "fatal" })  // aborts on failure, so it returns `T` (no `!` needed)
 ctx.skip(reason?)                     // Skip test
 ctx.fail(message)                     // Fail test immediately
 ctx.pollUntil({ timeoutMs, intervalMs? }, fn)      // Poll until fn returns truthy
@@ -235,6 +236,10 @@ import { DirectionsSchema } from "../schemas/directions.ts";
 
 const data = await api.get("directions/json").json();
 ctx.validate(data, DirectionsSchema, "Directions response");
+
+// Or in one step — a client built by `configure()` takes the schema in `.json()`
+// and resolves to the validated, typed value:
+const directions = await api.get("directions/json").json(DirectionsSchema);
 ```
 
 If `schemas/` does not exist yet, create it before adding more Zod-schema-based tests.
@@ -304,21 +309,20 @@ Rules:
 - Case `description` is required in HTTP cases and should describe business behavior.
 - Use `expect.schema` / `expect.headers` for response validation.
 - Use `given` for world-state preconditions and `verifyRules` to project opaque `verify()` logic.
-- Use `needs` plus `defineHttpCase<Needs>()` when `body` / `headers` / `params` / `query` depend on per-case logical input.
+- Declare per-case logical input with `httpCase(Schema)({ ... })` when `body` / `headers` / `params` / `query` depend on it — the schema is the only place the input shape is written.
 - Do not put `setup` / `teardown` on cases; use `contract.bootstrap()` overlays, `defineSession()`, `workflow()`, or `test()` depending on ownership.
 
-### defineHttpCase
+### httpCase
 
 ```typescript
-const authorized = defineHttpCase<{ token: string }>({
+const authorized = httpCase(z.object({ token: z.string() }))({
   description: "Valid bearer token returns caller profile.",
-  needs: z.object({ token: z.string() }),
   headers: ({ token }) => ({ Authorization: `Bearer ${token}` }),
   expect: { status: 200, schema: ProfileSchema },
 });
 ```
 
-Use inline cases when you want typed `workflow().call(...).out` response bodies from `expect.schema`; use `defineHttpCase<Needs>()` when preventing `needs` / action-field drift matters more.
+The schema is written once, in the factory call, and the case literal is checked against it — `headers: ({ tkoen }) => ...` is a compile error instead of a request that silently sends `undefined`. No hand-written input type, no explicit generics. The case also keeps its literal type, so `expect.schema` still types `res.body` in a `workflow().call(...)` / `.poll(...)` lens. Full form, including the zero-arg variant and migration from the deprecated `defineHttpCase`: [`httpCase(Schema)(spec)`](#httpcaseschemaspec--case-at-its-own-const-site).
 
 ### inboundCase
 
@@ -789,14 +793,14 @@ workflow("user-lifecycle")
 
 Full reference in [docs: sdk/workflow](docs-index.md).
 
-### `defineHttpCase<Needs>(spec)` / `defineGrpcCase<Needs>(spec)` / `defineGraphqlCase<Needs>(spec)` — case at its own const site
+### `httpCase(Schema)(spec)` — case at its own const site
 
-Type-locks the `Needs` generic across the case's `needs` schema and its function-valued action fields. Use this when the case has runtime input.
+The case's logical input schema goes in the first call; the case literal goes in the second and is type-checked against it. Use it whenever the case has runtime input.
 
 ```typescript
-const authorized = defineHttpCase<{ token: string }>({
+const authorized = httpCase(z.object({ token: z.string() }))({
   description: "Valid bearer token returns the caller's profile.",
-  needs: z.object({ token: z.string() }),
+  // `input` is { token: string } — inferred from the schema, never annotated.
   headers: ({ token }) => ({ Authorization: `Bearer ${token}` }),
   expect: { status: 200, schema: ProfileSchema },
 });
@@ -808,20 +812,88 @@ export const getMe = userApi("get-me", {
 });
 ```
 
-Use the protocol-specific factory for non-HTTP contracts:
+- **The schema is written once.** No hand-written duplicate input type, no explicit generics — `httpCase` infers the input type from the schema value.
+- **Drift guard on all four function-valued action fields** (`body` / `pathParams` / `query` / `headers`): destructuring a key that isn't on the schema is a compile error, not a silently `undefined` request field.
+- **Typed flow `res.body`.** The case keeps its literal type, so `expect.schema` types `res.body` inside a `workflow().call(...)` / `.poll(...)` `out` lens.
+- **One declaration site for `needs`** — the factory argument. A `needs` schema inside the case literal is both a compile error and a runtime error. (An explicit `needs: undefined` is tolerated; it declares nothing.)
+- **No logical input?** Call it with no argument: `httpCase()({ ... })`. Same case-shape check, nothing attached.
+- **`verify(ctx, res)`'s `res` is NOT inferred from `expect.schema`.** Annotate it when you want it typed: `verify: async (ctx, res: z.infer<typeof ProfileSchema>) => { ... }`. The schema still validates the response at runtime.
+
+**Migrating off the `defineXCase` factories** — one move, all four protocols. `defineHttpCase` (deprecated at `@glubean/sdk` 0.13.0) and `defineGraphqlCase` / `defineGrpcCase` / `defineBrowserCase` (deprecated at 0.14.0, each in its own protocol package) all migrate the same way: move the `needs` schema expression verbatim into the factory argument, then delete the `needs` key and the explicit generics.
 
 ```typescript
-import { defineGraphqlCase } from "@glubean/graphql";
-
-const byId = defineGraphqlCase<{ token: string; userId: string }>({
-  description: "Fetches a user by authenticated id",
-  needs: z.object({ token: z.string(), userId: z.string() }),
-  query: "query User($id: ID!) { user(id: $id) { id name } }",
-  variables: ({ userId }) => ({ id: userId }),
+// before
+const authorized = defineHttpCase<{ token: string }>({
+  description: "Valid bearer token returns the caller's profile.",
+  needs: z.object({ token: z.string() }),
   headers: ({ token }) => ({ Authorization: `Bearer ${token}` }),
+  expect: { status: 200, schema: ProfileSchema },
+});
+
+// after
+const authorized = httpCase(z.object({ token: z.string() }))({
+  description: "Valid bearer token returns the caller's profile.",
+  headers: ({ token }) => ({ Authorization: `Bearer ${token}` }),
+  expect: { status: 200, schema: ProfileSchema },
+});
+```
+
+The same two edits apply to `graphqlCase` / `grpcCase` / `browserCase` (below). In every protocol the runtime output is value-identical, so projections and `canonicalHash` do not move. The deprecated factories also erased the response type, so migrated code can drop any `Schema.parse(res.body)` / `as` cast that existed only to recover it in a workflow `out` lens.
+
+### `graphqlCase` / `grpcCase` / `browserCase` — same shape, protocol specifics
+
+Since 0.14.0 every protocol has the curried factory, with the same mechanics as `httpCase`: schema written once, drift guard on the action fields, literal type preserved, `needs` inside the case literal rejected, zero-arg form for no logical input. Only the action fields and the escape hatches differ.
+
+**Import each one from its own protocol package** — `graphqlCase` from `@glubean/graphql`, `grpcCase` from `@glubean/grpc`, `browserCase` from `@glubean/browser`. Only `httpCase` lives in `@glubean/sdk`; importing the other three from there is a TS2305 "has no exported member".
+
+**One exception to "literal type preserved":** `browserCase` restates `steps` as `BrowserStep<Needs, PageType>[]`, so step literals — a step's `id`, for instance — widen to `string`. That is the price of inferring the page type; every other property keeps its literal type, and nothing at runtime reads the step literals.
+
+```typescript
+import { graphqlCase } from "@glubean/graphql";
+
+const byId = graphqlCase(z.object({ token: z.string(), userId: z.string() }))({
+  description: "Fetches a user by authenticated id",
+  query: "query User($id: ID!) { user(id: $id) { id name } }",
+  variables: ({ userId }) => ({ id: userId }),                      // drift-guarded
+  headers: ({ token }) => ({ Authorization: `Bearer ${token}` }),   // drift-guarded
   expect: { httpStatus: 200, errors: "absent" },
 });
 ```
+
+```typescript
+import { grpcCase } from "@glubean/grpc";
+
+const greet = grpcCase(z.object({ name: z.string() }))({
+  description: "Greets the requested user",
+  request: ({ name }) => ({ name }),   // `request` / `metadata` are drift-guarded
+  expect: { statusCode: 0 },
+});
+```
+
+```typescript
+import { browserCase } from "@glubean/browser";
+
+const signIn = browserCase(z.object({ email: z.email() }))({
+  description: "Valid credentials land on the dashboard",
+  client: chrome,   // pins the page type for a case defined at its own const site
+  steps: [
+    {
+      id: "fill",
+      intent: "type the email into the sign-in form",
+      // `input` comes from the schema; `page` from the client (see below).
+      action: async (page, { email }) => { await page.fill('input[type="email"]', email); },
+    },
+  ],
+  expect: [{ id: "url-dashboard", url: { path: "/dashboard" } }],
+});
+```
+
+Protocol specifics worth knowing:
+
+- **graphql** — the drift guard covers `variables` / `headers`; `Vars` / `Res` resolve from the case literal instead of hand-written generics.
+- **grpc** — the drift guard covers `request` / `metadata`. A STATIC `request` must be a plain message object: function values, `async` builders, and primitives are rejected by design (each one silently produced a corrupt request before). The cost of that guard: a message with a field literally named `apply`, `call`, `bind`, or `then` cannot go through `grpcCase` — that shape keeps the deprecated `defineGrpcCase<Needs, Req, Res>` as its escape hatch.
+- **browser** — a step's `action(page, input)` gets `input` from the schema. The `page` type has exactly two routes: the case's own `client` (as above), or — when the case is written INLINE inside the contract literal — the enclosing `contract.browser.with("x", { client })`. A standalone, client-less case falls back to `InstrumentedPage` — perfectly fine for the vast majority of journeys — and annotating the `action`'s `page` parameter more narrowly cannot recover a wider type (parameter contravariance). **Known gap:** a client passed on the contract SPEC (`journeys("id", { client, cases })`) does NOT type the pages even for an inline case — pass it to `.with(...)` instead; a case-level client types only that case and cannot widen the contract it sits in. Keep `defineBrowserCase<Input, ExtensionPage>` only when all three hold together: the case lives outside the contract literal, carries no `client` of its own, AND needs a non-default page type (e.g. `page.extension.sidePanel`).
+- **graphql / grpc `verify`** — do NOT annotate `res` there. Its type is contract-level, so a narrowed parameter makes the case unassignable to the contract's `cases`; narrow `res.data` / `res.message` inside the body instead. (`httpCase` is the opposite — annotate it, see above.)
 
 See [patterns/attachment-model.md](patterns/attachment-model.md) for the overlay and runner input flow.
 

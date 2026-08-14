@@ -131,12 +131,13 @@ const adminApi  = contract.http.with("admin",  { client: adminHttp, security: "b
 
 ### Two ways to define cases
 
-The contract literal supports two case styles. Use the protocol-specific `defineXCase<Needs>` factory whenever the case has dynamic input (auth tokens, seeded IDs, feature flags) — it locks the input shape across `needs` schema and the function-valued action fields. Use the inline literal for simple cases without runtime input.
+The contract literal supports two case styles — an inline literal, or a case factory bound at its own `const` site. Use the factory whenever the case has dynamic input (auth tokens, seeded IDs, feature flags) — it locks the input shape across the input schema and the function-valued action fields. Use the inline literal for simple cases without runtime input.
 
 | Pattern | Use when | Type-locks `needs` ↔ action fields |
 |---|---|---|
 | **Inline literal** `cases: { key: { ... } }` | Static body / params; no runtime input | No (TypeScript can't correlate sibling fields) |
-| **`defineHttpCase` / `defineGrpcCase` / `defineGraphqlCase` + shorthand** `cases: { key }` | Case has `needs` and function-valued action fields | Yes (`<Needs>` generic flows through) |
+| **`httpCase(Schema)(spec)` + shorthand** `cases: { key }` | Case has logical input and function-valued action fields | Yes (input inferred from the schema) |
+| **`graphqlCase` / `grpcCase` / `browserCase` + shorthand** (each from its own package: `@glubean/graphql` / `@glubean/grpc` / `@glubean/browser`) | Same, on a GraphQL / gRPC / browser-journey contract | Yes (input inferred from the schema) |
 
 For the canonical v10 pattern (per-case Needs + overlay), see [attachment-model.md](attachment-model.md). This section shows both styles for reference.
 
@@ -200,12 +201,12 @@ export const createUser = userApi("create-user", {
 });
 ```
 
-#### Style B — `defineHttpCase<Needs>` + shorthand cases (canonical for v10 contracts with `needs`)
+#### Style B — `httpCase(Schema)` + shorthand cases (canonical for v10 contracts with logical input)
 
-When the case declares `needs` and uses function-valued action fields (`headers: ({ token }) => ...`, `body: (input) => ...`), define each case at its own `const` site with `defineHttpCase<Needs>` and reference it in the contract via shorthand. This locks the input type — a typo like `headers: ({ tkoen }) => ...` becomes a compile error rather than a runtime surprise.
+When the case has logical input and uses function-valued action fields (`headers: ({ token }) => ...`, `body: (input) => ...`), define each case at its own `const` site with `httpCase(Schema)` and reference it in the contract via shorthand. The schema is written once and types every action field — a typo like `headers: ({ tkoen }) => ...` becomes a compile error rather than a runtime surprise.
 
 ```typescript
-import { contract, defineHttpCase } from "@glubean/sdk";
+import { contract, httpCase } from "@glubean/sdk";
 import { z } from "zod/v4";
 
 const userApi = contract.http.with("user", { client: api, security: "bearer" });
@@ -214,18 +215,17 @@ const ProfileSchema = z.object({
   id: z.string(), name: z.string(), email: z.email(),
 });
 
-// Case bound at its own const site — the <Needs> generic is type-locked
-// across `needs` schema and `headers`/`body`/`params`/`query` functions.
-const authorized = defineHttpCase<{ token: string }>({
+// Case bound at its own const site — the schema in the factory call types
+// the `headers`/`body`/`params`/`query` functions. Never repeat it as a
+// `needs` key inside the case literal: that is a compile AND runtime error.
+const authorized = httpCase(z.object({ token: z.string() }))({
   description: "Valid bearer token returns the caller's profile.",
-  needs: z.object({ token: z.string() }),
   headers: ({ token }) => ({ Authorization: `Bearer ${token}` }),
   expect: { status: 200, schema: ProfileSchema },
 });
 
-const requiresLogin = defineHttpCase<{ token: string }>({
+const requiresLogin = httpCase(z.object({ token: z.string() }))({
   description: "Bare runs blocked — overlay or --input-json required.",
-  needs: z.object({ token: z.string() }),
   headers: ({ token }) => ({ Authorization: `Bearer ${token}` }),
   expect: { status: 200, schema: ProfileSchema },
   runnability: { requireAttachment: true },  // see attachment-model.md §6.3
@@ -291,7 +291,7 @@ The headers schema also surfaces in the generated OpenAPI spec under `responses[
 
 ### Response examples for OpenAPI docs
 
-`expect.example` (single) and `expect.examples` (named) power the OpenAPI `content.examples` section. Examples do NOT run at test time — they're purely for documentation.
+`expect.example` (single) and `expect.examples` (named) power the OpenAPI `content.examples` section. Examples do NOT run at test time — they're purely for documentation. Since 0.14.0 the HTTP adapter does check them against the schema they sit beside when the contract is constructed, and emits one advisory `console.warn` per drifting site (never throws, never touches projections or `canonicalHash`) — treat such a warning as a stale example to fix.
 
 ```typescript
 success: {
@@ -530,7 +530,7 @@ Define expected error responses explicitly. For error cases that require **state
 
 ```typescript
 // users.contract.ts
-import { contract, defineHttpCase } from "@glubean/sdk";
+import { contract, httpCase } from "@glubean/sdk";
 import { z } from "zod/v4";
 
 const userApi = contract.http.with("user", { client: api, security: "bearer" });
@@ -543,7 +543,8 @@ const ErrorBody = z.object({ error: z.literal("EMAIL_EXISTS") });
 // this, a forgotten / unloaded overlay would let the runner POST against
 // an un-seeded server, producing a 201 instead of the expected 409 and
 // silently failing the contract for the wrong reason.
-const duplicate = defineHttpCase({
+// No logical input (the overlay only seeds the world) → zero-arg form.
+const duplicate = httpCase()({
   description: "Duplicate email returns 409 with EMAIL_EXISTS error code.",
   given: "a user with this email already exists",
   body: { name: "Alice", email: "existing@example.com" },
@@ -587,7 +588,7 @@ export const duplicateOverlay = contract.bootstrap(
 
 Why split this way: the contract case now describes **what should happen** in business terms (`given`, `description`, `expect`); the overlay handles **how to set up the world** for that case to be true. The two evolve independently — you can swap implementations of "seed a duplicate" without touching the contract, and the contract reads cleanly without lifecycle noise.
 
-For cases that need both setup AND a runtime input (e.g. token + a seeded record), use `defineHttpCase<{ token: string; recordId: string }>` and have the overlay return both. See [attachment-model.md](attachment-model.md).
+For cases that need both setup AND a runtime input (e.g. token + a seeded record), use `httpCase(z.object({ token: z.string(), recordId: z.string() }))` and have the overlay return both. See [attachment-model.md](attachment-model.md).
 
 ## Escalation — the critical rule
 
@@ -659,7 +660,8 @@ When writing contracts, follow this order:
 - Do not write `extensions: { owner: "team-a" }` — TypeScript will reject it. Keys must start with `x-`: `{ "x-owner": "team-a" }`.
 - Do not set `contentType` on a case unless you actually need non-JSON serialization. It adds cognitive load for readers.
 - Use top-level `workflow()` for lifecycle specs.
-- Do not inline cases with `needs` and function-valued action fields. TypeScript can't correlate the schema with the function parameter type across sibling object keys. Use `defineHttpCase<Needs>` so the input shape is locked — see [attachment-model.md](attachment-model.md).
+- Do not inline cases with `needs` and function-valued action fields. TypeScript can't correlate the schema with the function parameter type across sibling object keys. Use `httpCase(Schema)` so the input shape is locked — see [attachment-model.md](attachment-model.md).
+- Do not write a `needs` key inside a case literal passed to `httpCase(...)`. The factory owns that field; a second declaration is a compile error and a runtime error. The schema belongs in the factory call, once.
 - Do not put setup logic inside a contract case. The case is pure semantics. Lifecycle (login, seed data, cleanup) goes in a `contract.bootstrap()` overlay in a sibling `*.bootstrap.ts` file. See [attachment-model.md](attachment-model.md).
 - Do not declare `needs` and then write `headers: { Authorization: "Bearer {{TOKEN}}" }` (static template). With `needs`, headers must be a function: `headers: ({ token }) => ({ Authorization: `Bearer ${token}` })`. Static template strings are interpolated against env/secrets at the configure() boundary, not against per-case input.
 - Do not pass `--input-json` and `--bootstrap-json` together — surface boundary rejects. Pick one channel. See [runner-input.md](runner-input.md).

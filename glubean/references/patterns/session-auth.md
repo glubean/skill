@@ -7,7 +7,7 @@ There are two ways to inject a dynamic auth token into contracts. Pick by struct
 | Structure | Use |
 |---|---|
 | **Single global token, all contracts use it** (most projects) | This doc — `session.ts` + `configure({ headers: 'Bearer {{TOKEN}}' })`. Token acquired once per run, all contracts read it from the same source. |
-| **Per-case setup with structured Needs** (some cases need fresh tokens, others need seeded data) | [attachment-model.md](attachment-model.md) — `defineHttpCase<Needs>` + `contract.bootstrap()` overlay. Each case's setup is colocated with its semantics. |
+| **Per-case setup with structured Needs** (some cases need fresh tokens, others need seeded data) | [attachment-model.md](attachment-model.md) — `httpCase(Schema)` + `contract.bootstrap()` overlay. Each case's setup is colocated with its semantics. |
 | **Mix** — global token for most, custom setup for a few | Both coexist — session.ts for default, overlay for special cases. |
 
 Quick rule: 90% of your contracts share one token from one source → use this doc. Individual cases need their own setup/cleanup tied to their `needs` schema → see attachment-model.md.
@@ -32,21 +32,20 @@ This means: `body: { token: "{{AUTH_TOKEN}}" }` sends the literal string `"{{AUT
 
 1. **Via client headers** (preferred for auth tokens, when the token can live in `Authorization`) — put the token in a configured client's auth header (`bearer()` or `Authorization: "Bearer {{AUTH_TOKEN}}"`). The token flows through the HTTP client layer, invisible to contracts.
 
-2. **Via `defineHttpCase<Needs>` + a `contract.bootstrap()` overlay** (when the token must be in the body, or the case needs per-case setup tied to its `needs` schema) — declare the input shape on the case, derive request fields from it via function-valued action fields, and produce the input from a sibling `*.bootstrap.ts` overlay. v10 removed per-case `setup` / `teardown` from the contract literal — that lifecycle now lives in overlays. See [attachment-model.md](attachment-model.md).
+2. **Via `httpCase(Schema)` + a `contract.bootstrap()` overlay** (when the token must be in the body, or the case needs per-case setup tied to its input schema) — declare the input shape on the case, derive request fields from it via function-valued action fields, and produce the input from a sibling `*.bootstrap.ts` overlay. v10 removed per-case `setup` / `teardown` from the contract literal — that lifecycle now lives in overlays. See [attachment-model.md](attachment-model.md).
 
 ```typescript
 // form.contract.ts
-import { contract, defineHttpCase } from "@glubean/sdk";
+import { contract, httpCase } from "@glubean/sdk";
 import { z } from "zod/v4";
 import { api } from "../../config/api.ts";
 
 const formApi = contract.http.with("form", { client: api });
 
-// Case bound at its own const site (locks Needs across `needs` + body).
-const submit = defineHttpCase<{ token: string }>({
+// Case bound at its own const site (the schema types `body`'s input).
+const submit = httpCase(z.object({ token: z.string() }))({
   description: "Submit form with a session-supplied token in the body.",
-  needs: z.object({ token: z.string() }),
-  body: ({ token }) => ({ token }),  // function of Needs — token reaches the body
+  body: ({ token }) => ({ token }),  // function of the input — token reaches the body
   expect: { status: 200 },
 });
 
@@ -64,7 +63,7 @@ import { contract } from "@glubean/sdk";
 import { formContract } from "./form.contract.ts";
 
 // `.case(key)` is on the exported contract object, NOT on the scoped
-// factory (`formApi`) or on the bare `defineHttpCase` value.
+// factory (`formApi`) or on the bare `httpCase(...)` case value.
 export const formSubmitOverlay = contract.bootstrap(
   formContract.case("submit"),
   async (ctx) => ({ token: ctx.session.get("AUTH_TOKEN") as string }),
@@ -206,19 +205,18 @@ This is the **one** contract that tests the real OAuth callback itself. It uses 
 
 ```typescript
 // google-callback.contract.ts
-import { contract, defineHttpCase } from "@glubean/sdk";
+import { contract, httpCase } from "@glubean/sdk";
 import { z } from "zod/v4";
 import { oauthClient } from "../../config/oauth-client.js";
 
 const oauthApi = contract.http.with("oauth", { client: oauthClient });
 
-// Case has dynamic token in body → defineHttpCase<Needs> + overlay.
+// Case has dynamic token in body → httpCase(Schema) + overlay.
 // v10 removed per-case `setup` / `teardown`; the lifecycle moves to
 // google-callback.bootstrap.ts (see below).
-const success = defineHttpCase<{ token: string }>({
+const success = httpCase(z.object({ token: z.string() }))({
   description: "Valid Google token returns app JWT.",
-  needs: z.object({ token: z.string() }),
-  body: ({ token }) => ({ token }),  // function of Needs
+  body: ({ token }) => ({ token }),  // function of the input
   expect: { status: 200 },
   requires: "browser",
   // requireAttachment gates this: bare runs hard-fail unless the overlay
@@ -228,7 +226,8 @@ const success = defineHttpCase<{ token: string }>({
   runnability: { requireAttachment: true },
 });
 
-const invalidToken = defineHttpCase({
+// No logical input → zero-arg form, nothing to declare.
+const invalidToken = httpCase()({
   description: "Forged token is rejected.",
   body: { token: "obviously-fake" },
   expect: { status: 401 },

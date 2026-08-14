@@ -32,9 +32,8 @@
 Different from `requires` and `defaultRun`. Marks a case as "not bare-runnable" — the runner refuses to execute it without either an overlay or an explicit input.
 
 ```typescript
-const requiresLogin = defineHttpCase<{ token: string }>({
+const requiresLogin = httpCase(z.object({ token: z.string() }))({
   description: "Bare runs blocked — overlay or --input-json required.",
-  needs: z.object({ token: z.string() }),
   headers: ({ token }) => ({ Authorization: `Bearer ${token}` }),
   expect: { status: 200, schema: ProfileSchema },
   runnability: { requireAttachment: true },

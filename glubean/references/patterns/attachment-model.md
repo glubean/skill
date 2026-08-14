@@ -12,12 +12,12 @@ The v10 way to write a contract case that depends on dynamic setup state (a toke
 
 ## Three building blocks
 
-### 1. `defineXCase<Needs>` — declare Needs at the case site
+### 1. `httpCase(Schema)` — declare Needs at the case site
 
-Inside a contract literal, TypeScript can't correlate `needs: SchemaLike<X>` and `body: (input: Y) => ...` from sibling fields. The factory captures `Needs` once via the explicit generic, so all action fields are checked against `(input: Needs) => ...`:
+Inside a contract literal, TypeScript can't correlate `needs: SchemaLike<X>` and `body: (input: Y) => ...` from sibling fields. `httpCase` splits the call in two so the input type is captured from the schema **value** first, and every action field in the case literal is then checked against `(input: Needs) => ...`:
 
 ```typescript
-import { defineHttpCase } from "@glubean/sdk";
+import { httpCase } from "@glubean/sdk";
 import { z } from "zod/v4";
 
 const ProfileSchema = z.object({
@@ -26,50 +26,53 @@ const ProfileSchema = z.object({
   email: z.string(),
 });
 
-const authorized = defineHttpCase<{ token: string }>({
+const authorized = httpCase(z.object({ token: z.string() }))({
   description: "Valid bearer token returns the caller's profile",
-  needs: z.object({ token: z.string() }),
-  // headers, body, params, query are now functions of `Needs`
+  // headers, body, params, query are now functions of `{ token: string }`
   headers: ({ token }) => ({ Authorization: `Bearer ${token}` }),
   expect: { status: 200, schema: ProfileSchema },
 });
 ```
 
 Key points:
-- The `<{ token: string }>` generic is the case's **logical input type**. Type-locked: a typo in `headers: ({ tkoen }) => ...` is a compile error, not a runtime surprise.
-- `needs` is the runtime schema for the same shape — used by the runner to validate input from overlays or `--input-json`.
-- Function-valued action fields (`headers`, `body`, `params`, `query`) take `Needs` as their parameter and produce the wire shape.
-- `defineHttpCase` returns a normal case object — assign it to a `const` and reference it in the contract.
+- The schema in the factory call is the case's **logical input**, written exactly once — it types the action fields AND is the runtime schema the runner validates overlay / `--input-json` input against. No duplicate hand-written input type, no explicit generics.
+- Type-locked: a typo in `headers: ({ tkoen }) => ...` is a compile error, not a runtime surprise.
+- Function-valued action fields (`headers`, `body`, `params`, `query`) take that input as their parameter and produce the wire shape.
+- Do **not** write `needs:` inside the case literal — the factory owns that field, and a second declaration is both a compile error and a runtime error.
+- The case keeps its literal type, so `expect.schema` still types `res.body` in a `workflow().call(...)` / `.poll(...)` lens.
+- For a case with no logical input, call it with no argument: `httpCase()({ ... })`.
+- `httpCase(...)(...)` returns a normal case object — assign it to a `const` and reference it in the contract.
+- Migrating from the deprecated `defineXCase` factories (`defineHttpCase` and its graphql / grpc / browser siblings): see [sdk-reference.md](../sdk-reference.md#httpcaseschemaspec--case-at-its-own-const-site).
 
-gRPC and GraphQL use the same pattern through their protocol packages:
+gRPC, GraphQL and browser journeys use the same curried factory — the schema goes in the factory call there too. Each one is exported by its OWN protocol package (`@glubean/grpc` / `@glubean/graphql` / `@glubean/browser`, all released at 0.14.0 alongside `@glubean/sdk`), never from `@glubean/sdk`:
 
 ```typescript
-import { defineGrpcCase } from "@glubean/grpc";
-import { defineGraphqlCase } from "@glubean/graphql";
+import { grpcCase } from "@glubean/grpc";
+import { graphqlCase } from "@glubean/graphql";
 
-const greet = defineGrpcCase<{ name: string }>({
+const greet = grpcCase(z.object({ name: z.string() }))({
   description: "Greets the requested user",
-  needs: z.object({ name: z.string() }),
-  request: ({ name }) => ({ name }),
+  request: ({ name }) => ({ name }),   // `request` / `metadata` are drift-guarded
   expect: { statusCode: 0 },
 });
 
-const byId = defineGraphqlCase<{ token: string; userId: string }>({
+const byId = graphqlCase(z.object({ token: z.string(), userId: z.string() }))({
   description: "Fetches a user by authenticated id",
-  needs: z.object({ token: z.string(), userId: z.string() }),
   query: "query User($id: ID!) { user(id: $id) { id name } }",
-  variables: ({ userId }) => ({ id: userId }),
-  headers: ({ token }) => ({ Authorization: `Bearer ${token}` }),
+  variables: ({ userId }) => ({ id: userId }),                     // drift-guarded
+  headers: ({ token }) => ({ Authorization: `Bearer ${token}` }),  // drift-guarded
   expect: { httpStatus: 200, errors: "absent" },
 });
 ```
+
+Two narrow escape hatches keep the deprecated factories alive. A gRPC message with a field literally named `apply` / `call` / `bind` / `then` needs `defineGrpcCase<Needs, Req, Res>`. A browser case needs `defineBrowserCase<Input, ExtensionPage>` only when all THREE hold at once: it lives outside the contract literal, it carries no `client` of its own, AND it needs a non-default page type (e.g. extension pages). Miss any one of those and `browserCase` is right — a plain hoisted case just gets the default `InstrumentedPage`, which is all most journeys need. Details in [sdk-reference.md](../sdk-reference.md#graphqlcase--grpccase--browsercase--same-shape-protocol-specifics). For browser journeys see also [contract-browser.md](contract-browser.md).
 
 ### 2. Shorthand cases — reference defined cases inside the contract
 
 Once cases are bound as `const` outside the contract, plug them into the `cases` block via shorthand property syntax:
 
 ```typescript
-import { contract } from "@glubean/sdk";
+import { contract, httpCase } from "@glubean/sdk";
 import { dummyApi } from "../../config/dummyjson-api.ts";
 
 const dummyjson = contract.http.with("dummyjson-attachment-model", {
@@ -77,11 +80,10 @@ const dummyjson = contract.http.with("dummyjson-attachment-model", {
   security: "bearer",
 });
 
-const authorized = defineHttpCase<{ token: string }>({ /* ... */ });
+const authorized = httpCase(z.object({ token: z.string() }))({ /* ... */ });
 
-const requiresAttachment = defineHttpCase<{ token: string }>({
+const requiresAttachment = httpCase(z.object({ token: z.string() }))({
   description: "needs declared AND requireAttachment: true → bare run blocked",
-  needs: z.object({ token: z.string() }),
   headers: ({ token }) => ({ Authorization: `Bearer ${token}` }),
   expect: { status: 200, schema: ProfileSchema },
   runnability: { requireAttachment: true },  // see §6.3 below
@@ -232,7 +234,7 @@ Invariants enforced at runtime:
 ```
 contracts/
   attachment-model/
-    me.contract.ts          ← defineHttpCase<Needs>(...) + shorthand cases
+    me.contract.ts          ← httpCase(Schema)(...) + shorthand cases
     me.bootstrap.ts         ← contract.bootstrap(getMe.case("authorized"), ...)
 ```
 
@@ -245,18 +247,18 @@ A real cookbook example: [cookbook/contract-first/contracts/attachment-model/](h
 | Situation | Use |
 |---|---|
 | Single global token, all contracts use it | `session.ts` + `configure({{TOKEN}})` — see [session-auth.md](session-auth.md) |
-| Per-case setup with structured Needs (login + cleanup, seeded record + delete) | `defineHttpCase<Needs>` + `contract.bootstrap()` — this pattern |
+| Per-case setup with structured Needs (login + cleanup, seeded record + delete) | `httpCase(Schema)` + `contract.bootstrap()` — this pattern |
 | Mix: global token for most cases, custom setup for a few | Both coexist — session.ts for default, overlay for special cases |
 | Setup the case but skip the overlay for one-off replay | `--input-json '<JSON>'` — see [runner-input.md](runner-input.md) |
 | Spec-verify the contract without setup at all | `--force-standalone` — debug bypass |
 
 ## Common mistakes
 
-- **Inlining cases inside the contract literal when they have `needs`.** TypeScript can't correlate the schema and the function-valued fields across sibling object keys. Always use `defineHttpCase<Needs>`.
+- **Inlining cases inside the contract literal when they have `needs`.** TypeScript can't correlate the schema and the function-valued fields across sibling object keys. Always use `httpCase(Schema)`.
 - **Putting setup logic in the contract case itself.** `cases.authorized.fn = async (ctx) => { /* login here */ }` — wrong. The case is pure semantics. Setup goes in `contract.bootstrap()`.
 - **Forgetting the `*.bootstrap.ts` file extension.** Files without that exact suffix aren't eagerly loaded by the harness. Naming an overlay file `me-bootstrap.ts` (with a dash) silently breaks discovery — overlays in it never fire.
 - **Two overlays for the same testId.** Load-time error — first wins, second emits a structured error. Either consolidate or separate them by case.
-- **Returning the wrong shape from overlay `run()`.** Runtime validates against `needs` and hard-errors. The TypeScript generic on `defineHttpCase<Needs>` flows through `getMe.case("authorized")` so the overlay return type is checked at compile time.
+- **Returning the wrong shape from overlay `run()`.** Runtime validates against `needs` and hard-errors. The schema passed to `httpCase(...)` flows through `getMe.case("authorized")` so the overlay return type is checked at compile time.
 - **Mixing `--input-json` and `--bootstrap-json`.** Surface boundary rejects the combination. Pick one channel.
 - **Treating `runnability.requireAttachment` as a soft hint.** It's a hard gate. A case marked `requireAttachment` cannot be bare-run without `--force-standalone` (and that's debug-only).
 

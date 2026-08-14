@@ -54,7 +54,7 @@ Extension-backed clients launch visible Chrome, so mark these cases
 
 ```ts
 import { dashboardUI } from "../surfaces/dashboard-ui.ts";
-import { defineBrowserCase } from "@glubean/browser";
+import { browserCase } from "@glubean/browser";
 import { signInEmail } from "./auth.contract.ts";   // reuse the contract.http case
 
 export const loginJourney = dashboardUI("auth.login.journey", {
@@ -65,9 +65,8 @@ export const loginJourney = dashboardUI("auth.login.journey", {
     "watch for double-submit on the sign-in button",
   ],
   cases: {
-    happyPath: defineBrowserCase<{ email: string }>({   // defineBrowserCase<Input> types action(input)
+    happyPath: browserCase(z.object({ email: z.email() }))({   // schema types action(page, input)
       description: "valid creds land on the dashboard and trigger the backend sign-in",
-      needs: z.object({ email: z.email() }),
       steps: [
         { id: "open",   intent: "open /login, wait for the form",
           action: async (page) => { await page.goto("/login", { waitUntil: "domcontentloaded" }); } },
@@ -96,6 +95,25 @@ export const loginJourney = dashboardUI("auth.login.journey", {
   },
 });
 ```
+
+### Case typing (`browserCase`, `@glubean/browser` 0.14.0)
+- `browserCase(Schema)({ ... })` declares the case's logical input ONCE, in the factory call. A `needs` key
+  inside the case literal is a compile error and a runtime error. No logical input → zero-arg `browserCase()`.
+- The schema types every step's `action(page, input, ctx)` — destructuring a key that isn't on it is a compile
+  error, the same drift guard `httpCase` gives contract.http cases.
+- **The page type comes from the client**, by exactly two routes: (1) the case's own `client`, or (2) the
+  enclosing `contract.browser.with("x", { client })` — which only reaches the case when the case is written
+  **inline in the `cases` literal**, as in the example above. A case hoisted to its own `const` with no
+  `client` of its own falls back to `InstrumentedPage` — fine for an ordinary journey, so keep using
+  `browserCase` there; only an extension-backed journey has to stay inline or carry `client:` itself.
+- **Known gap:** a client passed on the contract SPEC — `dashboardUI("id", { client: chrome, cases })` — does
+  NOT type the pages, inline case or not; put it on `.with(...)`. A case-level client types only that case and
+  cannot widen the contract it sits in.
+- **Escape hatch — three conditions at once:** the case lives outside the contract literal, carries no `client`
+  of its own, AND needs a non-default page type such as `ExtensionPage` (`page.extension.sidePanel`). Only then
+  keep the deprecated `defineBrowserCase<Input, ExtensionPage>`; annotating the `action`'s `page` parameter more
+  narrowly cannot recover the type (parameter contravariance rejects it). Satisfy any one of the three
+  differently — inline it, give it a `client`, or accept `InstrumentedPage` — and `browserCase` is the answer.
 
 ### Field rules
 - `action` OPTIONAL. A step with no action → Mode A marks the whole case **unimplemented** and skips it (a
